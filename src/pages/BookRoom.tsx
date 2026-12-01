@@ -640,8 +640,8 @@ const EquipmentSelectionSection: React.FC<{
       }
       const query = equipmentSearchQuery.toLowerCase().trim();
       return optionalEquipment.filter((equipment) =>
-        equipment.name.toLowerCase().includes(query) ||
-        equipment.code.toLowerCase().includes(query)
+        (equipment.name || '').toLowerCase().includes(query) ||
+        (equipment.code || '').toLowerCase().includes(query)
       );
     }, [optionalEquipment, equipmentSearchQuery]);
 
@@ -1230,7 +1230,8 @@ const BookRoom: React.FC = () => {
 
     normalCourseSearchDebounceRef.current = setTimeout(async () => {
       try {
-        const q = query.trim();
+        const q = query.replace(/[,()=+%]/g, '').trim();
+        if (q.length < 2) { setSearchedLectureSchedules([]); setLoadingSearchCourses(false); return; }
         const { data, error } = await supabase
           .from('lecture_schedules')
           .select('id, course_name, course_code, lecturer, class, subject_study, semester, room, start_time, end_time, day')
@@ -1902,7 +1903,8 @@ const BookRoom: React.FC = () => {
   // =====================================================
 
   async function searchIdentity(value: string) {
-    if (value.length < 3) {
+    const cleanValue = value.replace(/[,()=+]/g, '').trim();
+    if (cleanValue.length < 3) {
       setIdentitySuggestions([]);
       setShowIdentityDropdown(false);
       setIsManualEntry(true);
@@ -2186,10 +2188,10 @@ const BookRoom: React.FC = () => {
 
     const searchLower = courseSearch.toLowerCase();
     return todaySchedules.filter(schedule =>
-      schedule.course_name?.toLowerCase().includes(searchLower) ||
-      schedule.course_code?.toLowerCase().includes(searchLower) ||
-      schedule.lecturer?.toLowerCase().includes(searchLower) ||
-      schedule.subject_study?.toLowerCase().includes(searchLower)
+      (schedule.course_name || '').toLowerCase().includes(searchLower) ||
+      (schedule.course_code || '').toLowerCase().includes(searchLower) ||
+      (schedule.lecturer || '').toLowerCase().includes(searchLower) ||
+      (schedule.subject_study || '').toLowerCase().includes(searchLower)
     );
   }, [todaySchedules, courseSearch]);
 

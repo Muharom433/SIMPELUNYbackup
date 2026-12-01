@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   Camera,
   X,
-  User,
   Calendar,
   Clock,
   RefreshCw,
@@ -17,13 +16,11 @@ import {
   Zap,
   Building,
   FileText,
-  Upload,
   Wrench,
   Shield,
   Phone,
   Mail,
   CreditCard,
-  AlertCircle,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
@@ -149,22 +146,11 @@ interface LendingToolWithDetails {
 type CombinedRecord = BookingWithDetails | LendingToolWithDetails;
 
 // ===== UTILITY FUNCTIONS =====
-const getCategoryText = (category: string) => {
-  const categories: Record<string, string> = {
-    'equipment': 'Masalah Peralatan',
-    'room_condition': 'Kondisi Ruangan',
-    'cleanliness': 'Kebersihan',
-    'safety': 'Keamanan',
-    'maintenance': 'Pemeliharaan',
-    'other': 'Lainnya'
-  };
-  return categories[category] || category;
-};
-
-const formatDate = (dateString: string) => {
+const formatDate = (dateString?: string | null) => {
+  if (!dateString) return '-';
   try {
     return format(parseISO(dateString), 'dd MMM yyyy, HH:mm');
-  } catch (error) {
+  } catch {
     return dateString;
   }
 };
@@ -214,9 +200,8 @@ const CheckOut: React.FC = () => {
     try {
       setLoadingRecords(true);
 
-      // Ambil checkouts, bookings, lending paralel — kolom MINIMAL saja
-      const [checkoutsResult, bookingsResult, lendingResult] = await Promise.all([
-        supabase.from('checkouts').select('booking_id, lendingTool_id').eq('status', 'returned'),
+      // Ambil bookings & lending paralel — kolom MINIMAL saja
+      const [bookingsResult, lendingResult] = await Promise.all([
         supabase
           .from('bookings')
           .select('id, user_id, room_id, start_time, end_time, status, purpose, equipment_requested, equipment_quantities, created_at, updated_at')
@@ -231,14 +216,30 @@ const CheckOut: React.FC = () => {
           .limit(100),
       ]);
 
-      const checkedOutBookingIds = checkoutsResult.data?.filter(c => c.booking_id).map(c => c.booking_id) || [];
-      const checkedOutLendingIds = checkoutsResult.data?.filter(c => c.lendingTool_id).map(c => c.lendingTool_id) || [];
-
       if (bookingsResult.error) throw bookingsResult.error;
       if (lendingResult.error) throw lendingResult.error;
 
-      const bookingsData = (bookingsResult.data || []).filter(b => !checkedOutBookingIds.includes(b.id));
-      const lendingData = (lendingResult.data || []).filter(l => !checkedOutLendingIds.includes(l.id));
+      const rawBookings = bookingsResult.data || [];
+      const rawLending = lendingResult.data || [];
+
+      // Cek checkouts hanya untuk ID yang diambil (hindari full-table scan pada checkouts)
+      const bookingIds = rawBookings.map(b => b.id);
+      const lendingIds = rawLending.map(l => l.id);
+
+      const [checkedBookingsRes, checkedLendingRes] = await Promise.all([
+        bookingIds.length > 0
+          ? supabase.from('checkouts').select('booking_id').eq('status', 'returned').in('booking_id', bookingIds)
+          : Promise.resolve({ data: [] }),
+        lendingIds.length > 0
+          ? supabase.from('checkouts').select('lendingTool_id').eq('status', 'returned').in('lendingTool_id', lendingIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const checkedOutBookingIds = new Set((checkedBookingsRes.data || []).map((c: any) => c.booking_id).filter(Boolean));
+      const checkedOutLendingIds = new Set((checkedLendingRes.data || []).map((c: any) => c.lendingTool_id).filter(Boolean));
+
+      const bookingsData = rawBookings.filter(b => !checkedOutBookingIds.has(b.id));
+      const lendingData = rawLending.filter(l => !checkedOutLendingIds.has(l.id));
 
       // Kumpulkan user & room IDs saja (BUKAN equipment — itu di fase 2)
       const allUserIds = [...new Set([
@@ -339,6 +340,11 @@ const CheckOut: React.FC = () => {
             : Promise.resolve({ data: [] }),
         ]);
 
+        const eqMap = new Map(((eqRes.data || []) as Equipment[]).map(eq => [eq.id, eq]));
+        const orderedEquipment = (light.equipment_requested || [])
+          .map(id => eqMap.get(id))
+          .filter((eq): eq is Equipment => Boolean(eq));
+
         return {
           id: light.id,
           user_id: light.user_id,
@@ -353,7 +359,7 @@ const CheckOut: React.FC = () => {
           updated_at: (light as any).updated_at || '',
           user: userRes.data as UserInfo,
           room: roomRes.data as RoomInfo,
-          equipment_details: (eqRes.data || []) as Equipment[],
+          equipment_details: orderedEquipment,
           record_type: 'booking',
         } as BookingWithDetails;
 
@@ -368,6 +374,11 @@ const CheckOut: React.FC = () => {
             : Promise.resolve({ data: [] }),
         ]);
 
+        const eqMap = new Map(((eqRes.data || []) as Equipment[]).map(eq => [eq.id, eq]));
+        const orderedEquipment = (light.id_equipment || [])
+          .map(id => eqMap.get(id))
+          .filter((eq): eq is Equipment => Boolean(eq));
+
         return {
           id: light.id,
           id_user: light.id_user!,
@@ -379,7 +390,7 @@ const CheckOut: React.FC = () => {
           created_at: light.created_at,
           updated_at: (light as any).updated_at || '',
           user: userRes.data as UserInfo,
-          equipment_details: (eqRes.data || []) as Equipment[],
+          equipment_details: orderedEquipment,
           record_type: 'lending_tool',
         } as LendingToolWithDetails;
       }
@@ -428,21 +439,6 @@ const CheckOut: React.FC = () => {
       setAttachments([]);
     }
   }, [watchHasIssues, form]);
-
-  // ===== GET DISPLAY NAME =====
-  const getDisplayName = useCallback((record: CombinedRecord) => {
-    if (record.record_type === 'booking') {
-      const booking = record as BookingWithDetails;
-      const userName = booking.user?.full_name || 'Pengguna Tidak Dikenal';
-      const roomName = booking.room?.name || 'Ruangan Tidak Dikenal';
-      return `${userName} - ${roomName}`;
-    } else {
-      const lending = record as LendingToolWithDetails;
-      const userName = lending.user?.full_name || 'Pengguna Tidak Dikenal';
-      const equipmentCount = lending.equipment_details?.length || 0;
-      return `${userName} - ${equipmentCount} Peralatan`;
-    }
-  }, []);
 
   // ===== HANDLE RECORD SELECT (Fase 2: fetch detail setelah dipilih) =====
   const handleRecordSelect = async (light: LightRecord, event?: React.MouseEvent) => {
@@ -766,10 +762,11 @@ const CheckOut: React.FC = () => {
       }
 
       // ⭐⭐ CRITICAL FIX: Assign checkoutId from the result
-      checkoutId = checkoutResult.id;
+      const createdCheckoutId: string = checkoutResult.id;
+      checkoutId = createdCheckoutId;
 
       // ===== STEP 4: CREATE CHECKOUT ITEMS =====
-      await createCheckoutItems(checkoutId, selectedRecord);
+      await createCheckoutItems(createdCheckoutId, selectedRecord);
 
       // ===== STEP 5: CREATE ISSUE REPORT IF NEEDED =====
       if (data.has_issues) {
@@ -837,8 +834,8 @@ const CheckOut: React.FC = () => {
     if (!debouncedSearch.trim()) return lightRecords;
     const q = debouncedSearch.toLowerCase();
     return lightRecords.filter(r =>
-      r.display_name.toLowerCase().includes(q) ||
-      r.user_name.toLowerCase().includes(q) ||
+      (r.display_name || '').toLowerCase().includes(q) ||
+      (r.user_name || '').toLowerCase().includes(q) ||
       (r.room_name && r.room_name.toLowerCase().includes(q))
     );
   }, [lightRecords, debouncedSearch]);
@@ -934,7 +931,7 @@ const CheckOut: React.FC = () => {
                       <div className="flex flex-col items-center justify-center py-12">
                         <Package className="h-12 w-12 text-gray-300 mb-3" />
                         <p className="text-gray-500 font-medium">
-                          {allRecords.length === 0
+                          {lightRecords.length === 0
                             ? 'Tidak ada data peminjaman aktif'
                             : 'Tidak ada data yang cocok'
                           }

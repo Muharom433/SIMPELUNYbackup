@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     Wrench, Search, Package, User, Building, MapPin,
     X, Plus, Minus, CheckCircle, Send, Info,
@@ -689,7 +689,8 @@ const ToolLending: React.FC = () => {
     // ==================== IDENTITY SEARCH ====================
 
     async function searchIdentity(value: string) {
-        if (value.length < 3) {
+        const cleanValue = value.replace(/[,()=+]/g, '').trim();
+        if (cleanValue.length < 3) {
             setIdentitySuggestions([]);
             setShowIdentityDropdown(false);
             setIsManualEntry(true);
@@ -905,12 +906,12 @@ const ToolLending: React.FC = () => {
 
         // Then apply search
         if (searchTerm) {
-            const search = searchTerm.toLowerCase();
+            const search = searchTerm.toLowerCase().trim();
             filtered = filtered.filter(eq =>
-                eq.name.toLowerCase().includes(search) ||
-                eq.code.toLowerCase().includes(search) ||
-                eq.category?.toLowerCase().includes(search) ||
-                eq.rooms?.name?.toLowerCase().includes(search)
+                (eq.name || '').toLowerCase().includes(search) ||
+                (eq.code || '').toLowerCase().includes(search) ||
+                (eq.category || '').toLowerCase().includes(search) ||
+                (eq.rooms?.name || '').toLowerCase().includes(search)
             );
         }
 
@@ -932,9 +933,9 @@ const ToolLending: React.FC = () => {
 
     // Filter Study Programs
     const filteredStudyPrograms = studyPrograms.filter(program =>
-        program.name.toLowerCase().includes(studyProgramSearchTerm.toLowerCase()) ||
-        program.code.toLowerCase().includes(studyProgramSearchTerm.toLowerCase()) ||
-        program.department?.name.toLowerCase().includes(studyProgramSearchTerm.toLowerCase())
+        (program.name || '').toLowerCase().includes(studyProgramSearchTerm.toLowerCase().trim()) ||
+        (program.code || '').toLowerCase().includes(studyProgramSearchTerm.toLowerCase().trim()) ||
+        (program.department?.name || '').toLowerCase().includes(studyProgramSearchTerm.toLowerCase().trim())
     );
 
     // ==================== EQUIPMENT SELECTION ====================

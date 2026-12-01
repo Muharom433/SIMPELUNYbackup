@@ -264,7 +264,8 @@ const PermitLetter: React.FC = () => {
   const [recipientSearchLoading, setRecipientSearchLoading] = React.useState(false);
 
   const searchRecipientUsers = React.useCallback(async (term: string, role: string) => {
-    if (!term || term.trim().length < 2) {
+    const cleanTerm = term.replace(/[,()=+%]/g, '').trim();
+    if (!cleanTerm || cleanTerm.length < 2) {
       setAllUsers([]);
       return;
     }
@@ -615,8 +616,8 @@ const PermitLetter: React.FC = () => {
         (lendingTool.user?.full_name && lendingTool.user.full_name.toLowerCase().includes(searchLower)) ||
         (lendingTool.user?.identity_number && lendingTool.user.identity_number.toLowerCase().includes(searchLower)) ||
         (lendingTool.equipment_details && lendingTool.equipment_details.some(eq =>
-          eq.name.toLowerCase().includes(searchLower) ||
-          eq.code.toLowerCase().includes(searchLower)
+          (eq.name || '').toLowerCase().includes(searchLower) ||
+          (eq.code || '').toLowerCase().includes(searchLower)
         ))
       );
     }

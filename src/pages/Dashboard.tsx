@@ -235,7 +235,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
 
   // Handle mouse movement on hero section (Liquid Repulsion)
   const lastMouseUpdate = useRef<number>(0);
-  
+
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const now = Date.now();
     // Throttle mouse moves to ~15 FPS to save CPU
