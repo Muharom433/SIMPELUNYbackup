@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      host: true,
+      allowedHosts: true,
       proxy: {
         '/rest': {
           target: supabaseTarget,

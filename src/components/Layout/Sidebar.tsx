@@ -1,10 +1,11 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
     Calendar, Package, CheckCircle, Users, Building, Settings, User, FileText,
     BarChart3, Clock, GraduationCap, Wrench, ClipboardCheck, MapPin, CalendarCheck, CheckSquare, X,
-    ChevronRight, Sparkles, Home, PieChart, Zap, HandHelping, UserCheck, Map, ZoomIn, ZoomOut, AlertTriangle, Camera, HardDrive, History
+    ChevronRight, ChevronDown, Sparkles, Home, PieChart, Zap, HandHelping, UserCheck, Map, ZoomIn, ZoomOut, AlertTriangle, Camera, HardDrive, History,
+    MessageSquare, FolderCog, Layers
 } from 'lucide-react';
 import { User as UserType } from '../../types';
 import { supabase } from '../../lib/supabase';
@@ -17,8 +18,28 @@ interface SidebarProps {
     onClose: () => void;
 }
 
+interface MenuItem {
+    kind?: 'item';
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+    path: string;
+    badge?: number | null;
+}
+
+interface MenuGroup {
+    kind: 'group';
+    id: string;
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+    children: MenuItem[];
+}
+
+type MenuEntry = MenuItem | MenuGroup;
+
 const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
     const { getText } = useLanguage();
+    const location = useLocation();
+    const [openGroup, setOpenGroup] = useState<string | null>(null);
     const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
     const [pendingCheckoutsCount, setPendingCheckoutsCount] = useState(0);
     const [newReportsCount, setNewReportsCount] = useState(0);
@@ -160,9 +181,9 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
         };
     }, [user]);
 
-    const getMenuItems = () => {
+    const getMenuItems = (): MenuEntry[] => {
         // Base public items untuk semua user (termasuk yang belum login)
-        const publicItems = [
+        const publicItems: MenuItem[] = [
             { icon: Home, label: getText('About SIMPEL', 'Tutorial SIMPEL'), path: '/' },
             { icon: Calendar, label: getText('Book Room', 'Pesan Ruangan'), path: '/book' },
             { icon: Package, label: getText('Tool Lending', 'Peminjaman Alat'), path: '/tools' },
@@ -170,7 +191,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             { icon: FileText, label: getText('Permit Letter', 'Surat Izin'), path: '/permit-letter' },
         ];
 
-        // Jika tidak ada user (belum login), return public items + Sarana Prasarana
+        // Jika tidak ada user (belum login), jangan dibungkus karena menunya sedikit
         if (!user) {
             return [
                 ...publicItems,
@@ -183,36 +204,86 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             return [
                 { icon: PieChart, label: getText('Dashboard', 'Dasbor'), path: '/' },
                 { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
-                { icon: CalendarCheck, label: getText('Exam Management', 'Jadwal UAS'), path: '/exams' },
-                { icon: UserCheck, label: getText('Session Schedule', 'Jadwal Sidang'), path: '/session-schedule' },
-                { icon: Clock, label: getText('Lecture Schedules', 'Jadwal Kuliah'), path: '/schedules' },
-                { icon: FileText, label: getText('Form Builder', 'Pembuat Formulir'), path: '/forms' },
+                {
+                    kind: 'group',
+                    id: 'academic',
+                    icon: GraduationCap,
+                    label: getText('Academic & Schedules', 'Akademik & Jadwal'),
+                    children: [
+                        { icon: Clock, label: getText('Lecture Schedules', 'Jadwal Kuliah'), path: '/schedules' },
+                        { icon: CalendarCheck, label: getText('Exam Management', 'Jadwal UAS'), path: '/exams' },
+                        { icon: UserCheck, label: getText('Session Schedule', 'Jadwal Sidang'), path: '/session-schedule' },
+                    ],
+                },
+                {
+                    kind: 'group',
+                    id: 'communication',
+                    icon: MessageSquare,
+                    label: getText('Communication & Forms', 'Komunikasi & Formulir'),
+                    children: [
+                        { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
+                        { icon: FileText, label: getText('Form Builder', 'Pembuat Formulir'), path: '/forms' },
+                    ],
+                },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
 
-        // Jika user adalah super_admin
+        // Jika user adalah super_admin: menu yang sering diakses (Booking & Validation) dipin di atas
         if (user.role === 'super_admin') {
             return [
                 { icon: BarChart3, label: getText('About SIMPEL', 'Tutor SIMPEL'), path: '/' },
-                { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
-                { icon: Map, label: getText('Location Management', 'Manajemen Lokasi'), path: '/locations' },
-                { icon: Users, label: getText('User Management', 'Manajemen Pengguna'), path: '/users' },
-                { icon: MapPin, label: getText('Departments', 'Departemen'), path: '/departments' },
-                { icon: GraduationCap, label: getText('Study Programs', 'Program Studi'), path: '/study-programs' },
                 { icon: Calendar, label: getText('Booking Management', 'Manajemen Pemesanan'), path: '/bookings', badge: pendingBookingsCount > 0 ? pendingBookingsCount : null },
-                { icon: HandHelping, label: getText('Tool Lending Administration', 'Administrasi Peminjaman Alat'), path: '/tool-lending-management', badge: pendingToolLendingCount > 0 ? pendingToolLendingCount : null },
                 { icon: ClipboardCheck, label: getText('Validation Queue', 'Antrian Validasi'), path: '/validation', badge: pendingCheckoutsCount > 0 ? pendingCheckoutsCount : null },
-                { icon: Clock, label: getText('Lecture Schedules', 'Jadwal Kuliah'), path: '/schedules' },
-                { icon: CalendarCheck, label: getText('Exam Management', 'Manajemen Ujian'), path: '/exams' },
-                { icon: UserCheck, label: getText('Session Schedule', 'Jadwal Sidang'), path: '/session-schedule' },
-                { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
-                { icon: History, label: getText('Item Transfer History', 'Histori Mutasi Barang'), path: '/item-history' },
-                { icon: AlertTriangle, label: getText('Reports', 'Laporan'), path: '/reports', badge: newReportsCount > 0 ? newReportsCount : null },
-                { icon: Camera, label: getText('Attendance Verification', 'Validasi Presensi'), path: '/attendance-verification' },
-                { icon: FileText, label: getText('Form Builder', 'Pembuat Formulir'), path: '/forms' },
-                { icon: Settings, label: getText('System Settings', 'Pengaturan Sistem'), path: '/settings' },
-                { icon: HardDrive, label: getText('Data Cleanup', 'Pembersihan Data'), path: '/storage-management' },
+                {
+                    kind: 'group',
+                    id: 'tool_inventory',
+                    icon: Wrench,
+                    label: getText('Tools & Inventory', 'Alat & Inventaris'),
+                    children: [
+                        { icon: HandHelping, label: getText('Tool Lending Administration', 'Administrasi Peminjaman Alat'), path: '/tool-lending-management', badge: pendingToolLendingCount > 0 ? pendingToolLendingCount : null },
+                        { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
+                        { icon: History, label: getText('Item Transfer History', 'Histori Mutasi Barang'), path: '/item-history' },
+                    ],
+                },
+                {
+                    kind: 'group',
+                    id: 'academic',
+                    icon: GraduationCap,
+                    label: getText('Academic & Schedules', 'Akademik & Jadwal'),
+                    children: [
+                        { icon: Clock, label: getText('Lecture Schedules', 'Jadwal Kuliah'), path: '/schedules' },
+                        { icon: CalendarCheck, label: getText('Exam Management', 'Manajemen Ujian'), path: '/exams' },
+                        { icon: UserCheck, label: getText('Session Schedule', 'Jadwal Sidang'), path: '/session-schedule' },
+                    ],
+                },
+                {
+                    kind: 'group',
+                    id: 'communication',
+                    icon: MessageSquare,
+                    label: getText('Communication & Forms', 'Komunikasi & Formulir'),
+                    children: [
+                        { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
+                        { icon: AlertTriangle, label: getText('Reports', 'Laporan'), path: '/reports', badge: newReportsCount > 0 ? newReportsCount : null },
+                        { icon: FileText, label: getText('Form Builder', 'Pembuat Formulir'), path: '/forms' },
+                        { icon: Camera, label: getText('Attendance Verification', 'Validasi Presensi'), path: '/attendance-verification' },
+                    ],
+                },
+                {
+                    kind: 'group',
+                    id: 'system_management',
+                    icon: FolderCog,
+                    label: getText('System Management', 'Manajemen Sistem'),
+                    children: [
+                        { icon: GraduationCap, label: getText('Study Programs', 'Program Studi'), path: '/study-programs' },
+                        { icon: MapPin, label: getText('Departments', 'Departemen'), path: '/departments' },
+                        { icon: Map, label: getText('Location Management', 'Manajemen Lokasi'), path: '/locations' },
+                        { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
+                        { icon: Users, label: getText('User Management', 'Manajemen Pengguna'), path: '/users' },
+                        { icon: Settings, label: getText('System Settings', 'Pengaturan Sistem'), path: '/settings' },
+                        { icon: HardDrive, label: getText('Data Cleanup', 'Pembersihan Data'), path: '/storage-management' },
+                    ],
+                },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -220,12 +291,29 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
         // Jika user adalah laboratory (Laboran per program studi)
         if (user.role === 'laboratory') {
             return [
-                { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
-                { icon: HandHelping, label: getText('Tool Lending Management', 'Manajemen Peminjaman Alat'), path: '/tool-lending-management', badge: pendingToolLendingCount > 0 ? pendingToolLendingCount : null },
-                { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
-                { icon: Map, label: getText('Location Management', 'Manajemen Lokasi'), path: '/laboratory-locations' },
                 { icon: Calendar, label: getText('Booking Management', 'Manajemen Pemesanan'), path: '/bookings', badge: pendingBookingsCount > 0 ? pendingBookingsCount : null },
                 { icon: ClipboardCheck, label: getText('Validation Queue', 'Antrian Validasi'), path: '/validation', badge: pendingCheckoutsCount > 0 ? pendingCheckoutsCount : null },
+                {
+                    kind: 'group',
+                    id: 'lab_inventory',
+                    icon: Layers,
+                    label: getText('Lab & Inventory', 'Lab & Inventaris'),
+                    children: [
+                        { icon: HandHelping, label: getText('Tool Lending Management', 'Manajemen Peminjaman Alat'), path: '/tool-lending-management', badge: pendingToolLendingCount > 0 ? pendingToolLendingCount : null },
+                        { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
+                        { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
+                        { icon: Map, label: getText('Location Management', 'Manajemen Lokasi'), path: '/laboratory-locations' },
+                    ],
+                },
+                {
+                    kind: 'group',
+                    id: 'communication',
+                    icon: MessageSquare,
+                    label: getText('Communication', 'Komunikasi'),
+                    children: [
+                        { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
+                    ],
+                },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -235,6 +323,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             return [
                 { icon: Users, label: getText('User Management', 'Manajemen Pengguna'), path: '/users' },
                 { icon: Building, label: getText('Room Management', 'Manajemen Ruangan'), path: '/rooms' },
+                { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -244,6 +333,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             return [
                 { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
                 { icon: Map, label: getText('Location Management', 'Manajemen Lokasi'), path: '/locations' },
+                { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -253,6 +343,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             return [
                 { icon: CheckSquare, label: getText('To-Do List', 'Daftar Tugas'), path: '/technician-todo', badge: pendingTodosCount > 0 ? pendingTodosCount : null },
                 { icon: Wrench, label: getText('Tool Administration', 'Administrasi Alat'), path: '/tool-admin' },
+                { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -262,13 +353,15 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             return [
                 { icon: CalendarCheck, label: getText('Schedule Calendar', 'Kalender Jadwal'), path: '/schedule-calendar' },
                 { icon: Calendar, label: getText('Book Room', 'Pesan Ruangan'), path: '/book' },
+                { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
 
-        // Jika user adalah staff (Tenaga Kependidikan) - hanya akses Profile
+        // Jika user adalah staff (Tenaga Kependidikan)
         if (user.role === 'staff') {
             return [
+                { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
@@ -276,21 +369,113 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
         // Jika user adalah finance (Keuangan)
         if (user.role === 'finance') {
             return [
-                { icon: Users, label: getText('User Management', 'Manajemen Pengguna'), path: '/users' },
                 { icon: ClipboardCheck, label: getText('Attendance Verification', 'Verifikasi Presensi'), path: '/attendance-verification' },
                 { icon: Camera, label: getText('Attendance', 'Presensi'), path: '/presensi-dosen' },
+                {
+                    kind: 'group',
+                    id: 'finance_admin',
+                    icon: FolderCog,
+                    label: getText('Admin & Broadcast', 'Admin & Broadcast'),
+                    children: [
+                        { icon: Users, label: getText('User Management', 'Manajemen Pengguna'), path: '/users' },
+                        { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
+                    ],
+                },
                 { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
             ];
         }
 
         // Jika user adalah student atau lecturer (atau role lainnya)
         return [
-            ...publicItems, // Semua public items
+            ...publicItems,
+            { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
             { icon: User, label: getText('Profile', 'Profil'), path: '/Profile' },
         ];
     };
 
-    const menuItems = getMenuItems();
+    const menuItems = useMemo(() => getMenuItems(), [
+        user,
+        pendingBookingsCount,
+        pendingCheckoutsCount,
+        newReportsCount,
+        pendingToolLendingCount,
+        pendingTodosCount,
+        getText,
+    ]);
+
+    // Auto-open the parent group whose child matches the active route
+    useEffect(() => {
+        const currentPath = location.pathname.toLowerCase();
+        const activeGroup = menuItems.find(
+            (entry): entry is MenuGroup =>
+                entry.kind === 'group' &&
+                entry.children.some((child) => child.path.toLowerCase() === currentPath)
+        );
+        if (activeGroup) {
+            setOpenGroup(activeGroup.id);
+        }
+    }, [location.pathname, user?.role]);
+
+    const toggleGroup = (groupId: string) => {
+        setOpenGroup((prev) => (prev === groupId ? null : groupId));
+    };
+
+    const renderNavLink = (item: MenuItem, key: string, nested = false) => {
+        const Icon = item.icon;
+        return (
+            <NavLink
+                key={key}
+                to={item.path}
+                onClick={onClose}
+                className={({ isActive }) =>
+                    `group flex items-center justify-between ${nested ? 'px-3 py-2.5' : 'px-3 sm:px-4 py-3 sm:py-3.5'} rounded-xl font-medium transition-all duration-200 ${
+                        isActive
+                            ? 'bg-gradient-to-r text-white shadow-lg transform scale-[1.01] from-blue-500 to-indigo-500'
+                            : 'text-gray-700 hover:bg-white/60 hover:text-gray-900 hover:shadow-md'
+                    }`
+                }
+            >
+                {({ isActive }) => (
+                    <>
+                        <div className="flex items-center space-x-3 min-w-0 flex-1">
+                            <div
+                                className={`${nested ? 'p-1.5' : 'p-2 sm:p-2.5'} rounded-xl transition-all duration-200 flex-shrink-0 ${
+                                    isActive ? 'bg-white/20 shadow-lg' : 'bg-gray-100/70 group-hover:bg-white/80'
+                                }`}
+                            >
+                                <Icon
+                                    className={`${nested ? 'h-4 w-4' : 'h-4 w-4 sm:h-5 sm:w-5'} transition-colors duration-200 ${
+                                        isActive ? 'text-white' : 'text-gray-600 group-hover:text-gray-800'
+                                    }`}
+                                />
+                            </div>
+                            <span className={`${nested ? 'text-xs sm:text-sm' : 'text-sm'} font-semibold truncate`}>
+                                {item.label}
+                            </span>
+                        </div>
+                        <div className="flex items-center space-x-2 flex-shrink-0">
+                            {item.badge && (
+                                <span
+                                    className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-bold transition-all duration-200 ${
+                                        isActive ? 'bg-white/20 text-white' : 'bg-red-100 text-red-600 group-hover:bg-red-200'
+                                    }`}
+                                >
+                                    {item.badge > 99 ? '99+' : item.badge}
+                                </span>
+                            )}
+                            <ChevronRight
+                                className={`h-4 w-4 transition-all duration-200 ${
+                                    isActive
+                                        ? 'text-white/70 transform translate-x-1'
+                                        : 'text-gray-400 group-hover:text-gray-600 group-hover:translate-x-1'
+                                }`}
+                            />
+                        </div>
+                    </>
+                )}
+            </NavLink>
+        );
+    };
 
     return (
         <div id="mobile-sidebar" className={`h-full w-80 bg-white border-r border-gray-200 flex flex-col ${isOpen ? 'translate-x-0' : '-translate-x-0 lg:translate-x-0'} transition-transform duration-300 ease-in-out`}>
@@ -395,16 +580,64 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
             )}
 
             <nav className="flex-1 overflow-y-auto py-4 sm:py-6">
-                <div className="px-3 sm:px-4 space-y-1 sm:space-y-2">
-                    {menuItems.map((item, index) => {
-                        const Icon = item.icon;
+                <div className="px-3 sm:px-4 space-y-1.5">
+                    {menuItems.map((entry, index) => {
+                        if (entry.kind !== 'group') {
+                            return renderNavLink(entry, `item-${entry.path}-${index}`);
+                        }
+
+                        const GroupIcon = entry.icon;
+                        const isExpanded = openGroup === entry.id;
+                        const groupBadge = entry.children.reduce((acc, ch) => acc + (ch.badge || 0), 0);
+                        const hasActiveChild = entry.children.some(
+                            (ch) => ch.path.toLowerCase() === location.pathname.toLowerCase()
+                        );
+
                         return (
-                            <NavLink key={index} to={item.path} onClick={onClose} className={({ isActive }) => `group flex items-center justify-between px-3 sm:px-4 py-3 sm:py-3.5 rounded-xl font-medium transition-all duration-200 ${isActive ? `bg-gradient-to-r text-white shadow-lg transform scale-[1.02] from-blue-500 to-indigo-500` : 'text-gray-700 hover:bg-white/60 hover:text-gray-900 hover:shadow-md hover:scale-[1.01]'}`}>
-                                {({ isActive }) => (
-                                    <><div className="flex items-center space-x-3 sm:space-x-4 min-w-0 flex-1"><div className={`p-2 sm:p-2.5 rounded-xl transition-all duration-200 flex-shrink-0 ${isActive ? 'bg-white/20 shadow-lg' : 'bg-gray-100/50 group-hover:bg-white/80'}`}><Icon className={`h-4 w-4 sm:h-5 sm:w-5 transition-colors duration-200 ${isActive ? 'text-white' : 'text-gray-600 group-hover:text-gray-800'}`} /></div><span className="text-sm font-semibold truncate">{item.label}</span></div>
-                                        <div className="flex items-center space-x-2 flex-shrink-0">{item.badge && (<span className={`inline-flex items-center justify-center px-2 sm:px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-200 ${isActive ? 'bg-white/20 text-white' : 'bg-red-100 text-red-600 group-hover:bg-red-200'}`}>{item.badge > 99 ? '99+' : item.badge}</span>)}<ChevronRight className={`h-4 w-4 transition-all duration-200 ${isActive ? 'text-white/70 transform translate-x-1' : 'text-gray-400 group-hover:text-gray-600 group-hover:transform group-hover:translate-x-1'}`} /></div></>
+                            <div key={entry.id} className="space-y-1">
+                                <button
+                                    type="button"
+                                    onClick={() => toggleGroup(entry.id)}
+                                    className={`w-full group flex items-center justify-between px-3 sm:px-4 py-3 rounded-xl font-medium transition-all duration-200 ${
+                                        isExpanded || hasActiveChild
+                                            ? 'bg-blue-50 text-blue-800 border border-blue-200/70'
+                                            : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
+                                    }`}
+                                >
+                                    <div className="flex items-center space-x-3 min-w-0 flex-1">
+                                        <div
+                                            className={`p-2 rounded-xl transition-all duration-200 flex-shrink-0 ${
+                                                isExpanded || hasActiveChild
+                                                    ? 'bg-blue-100 text-blue-700'
+                                                    : 'bg-gray-100/70 text-gray-600 group-hover:bg-white'
+                                            }`}
+                                        >
+                                            <GroupIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                                        </div>
+                                        <span className="text-sm font-bold truncate text-left">{entry.label}</span>
+                                    </div>
+                                    <div className="flex items-center space-x-2 flex-shrink-0">
+                                        {!isExpanded && groupBadge > 0 && (
+                                            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-600">
+                                                {groupBadge > 99 ? '99+' : groupBadge}
+                                            </span>
+                                        )}
+                                        <ChevronDown
+                                            className={`h-4 w-4 transition-transform duration-200 ${
+                                                isExpanded ? 'rotate-180 text-blue-700' : 'text-gray-400'
+                                            }`}
+                                        />
+                                    </div>
+                                </button>
+
+                                {isExpanded && (
+                                    <div className="pl-3 ml-3 border-l-2 border-blue-100 space-y-1 py-1">
+                                        {entry.children.map((child, cIdx) =>
+                                            renderNavLink(child, `${entry.id}-${child.path}-${cIdx}`, true)
+                                        )}
+                                    </div>
                                 )}
-                            </NavLink>
+                            </div>
                         );
                     })}
                 </div>

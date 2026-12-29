@@ -52,6 +52,7 @@ const RoomInfo = React.lazy(() => import('./pages/RoomInfo'));
 // Lazy loaded components for Item Transfer feature
 const ItemMutationForm = React.lazy(() => import('./pages/ItemMutationForm'));
 const ItemHistory = React.lazy(() => import('./pages/ItemHistory'));
+const WhatsAppBroadcast = React.lazy(() => import('./pages/WhatsAppBroadcast'));
 
 // Loading component for Suspense fallback
 const LazyLoadingFallback = () => (
@@ -122,6 +123,7 @@ const AppContent = () => {
           <Route path="locations" element={<LocationManagement />} />
           <Route path="laboratory-locations" element={<LaboratoryLocationManagement />} />
           <Route path="schedule-calendar" element={<ScheduleCalendar />} />
+          <Route path="wa-broadcast" element={<Suspense fallback={<LazyLoadingFallback />}><WhatsAppBroadcast /></Suspense>} />
 
           {/* Technician Routes */}
           <Route path="technician-todo" element={<Suspense fallback={<LazyLoadingFallback />}><TechnicianTodoList /></Suspense>} />

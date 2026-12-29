@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 import toast from 'react-hot-toast';
 
 // ==================== HELPER COMPONENTS ====================
@@ -369,6 +369,7 @@ const BookingManagement: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('all');
+    const [dateFilter, setDateFilter] = useState<string>('');
     const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
@@ -451,6 +452,12 @@ const BookingManagement: React.FC = () => {
                 query = query.eq('status', statusFilter);
             }
 
+            if (dateFilter) {
+                const startOfDayUTC = `${dateFilter}T00:00:00+07:00`;
+                const endOfDayUTC = `${dateFilter}T23:59:59+07:00`;
+                query = query.gte('start_time', startOfDayUTC).lte('start_time', endOfDayUTC);
+            }
+
             const { data, error } = await query;
 
             if (error) throw error;
@@ -495,7 +502,7 @@ const BookingManagement: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [profile, statusFilter]);
+    }, [profile, statusFilter, dateFilter]);
 
     // ===== FETCH ALL EQUIPMENT =====
     // Optimized: Select only needed columns to avoid timeout from large attachments data
@@ -1684,16 +1691,26 @@ const BookingManagement: React.FC = () => {
 
     // ===== FILTERS =====
     const filteredBookings = useMemo(() => {
+        const searchLower = searchTerm.toLowerCase().trim();
+
         return bookings.filter(booking => {
-            const searchLower = searchTerm.toLowerCase();
-            return (
-                booking.user?.full_name?.toLowerCase().includes(searchLower) ||
-                booking.user?.identity_number?.toLowerCase().includes(searchLower) ||
-                booking.room?.name?.toLowerCase().includes(searchLower) ||
-                booking.purpose?.toLowerCase().includes(searchLower)
+            const matchesSearch = !searchLower || (
+                (booking.user?.full_name || '').toLowerCase().includes(searchLower) ||
+                (booking.user?.identity_number || '').toLowerCase().includes(searchLower) ||
+                (booking.room?.name || '').toLowerCase().includes(searchLower) ||
+                (booking.purpose || '').toLowerCase().includes(searchLower)
             );
+
+            if (!matchesSearch) return false;
+            if (!dateFilter) return true;
+            if (!booking.start_time) return false;
+
+            const bookingDate = parseISO(booking.start_time);
+            if (!isValid(bookingDate)) return false;
+
+            return format(bookingDate, 'yyyy-MM-dd') === dateFilter;
         });
-    }, [bookings, searchTerm]);
+    }, [bookings, searchTerm, dateFilter]);
 
     // ===== STATUS BADGE =====
     const getStatusBadge = (status: string) => {
@@ -2038,7 +2055,7 @@ const BookingManagement: React.FC = () => {
                         />
                     </div>
 
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                         <select
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
@@ -2053,6 +2070,27 @@ const BookingManagement: React.FC = () => {
                             <option value="cancelled">Cancelled</option>
                             <option value="rejected">Rejected</option>
                         </select>
+
+                        <div className="flex items-center gap-1.5">
+                            <input
+                                type="date"
+                                value={dateFilter}
+                                onChange={(e) => setDateFilter(e.target.value)}
+                                aria-label="Filter tanggal peminjaman"
+                                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            {dateFilter && (
+                                <button
+                                    type="button"
+                                    onClick={() => setDateFilter('')}
+                                    title="Hapus filter tanggal"
+                                    aria-label="Hapus filter tanggal"
+                                    className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            )}
+                        </div>
 
                         <button
                             onClick={fetchBookings}

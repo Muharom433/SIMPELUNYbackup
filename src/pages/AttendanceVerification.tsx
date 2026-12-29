@@ -151,7 +151,7 @@ const AttendanceVerification: React.FC = () => {
             // Gunakan normalisasi ID: prioritas lecturer_user_id > lecturer.id > nama (trim+lowercase)
             const getLecturerKey = (record: any): string => {
                 if (record.lecturer_user_id) return `uid_${record.lecturer_user_id}`;
-                if (record.lecturer?.id)     return `uid_${record.lecturer?.id}`;
+                if (record.lecturer?.id) return `uid_${record.lecturer?.id}`;
                 // Fallback: normalisasi nama agar perbedaan spasi/kapital tidak menyebabkan double
                 const normalizedName = (record.lecturer_name || '')
                     .trim()
@@ -232,7 +232,7 @@ const AttendanceVerification: React.FC = () => {
         // Gunakan key normalisasi yang sama seperti saat deduplikasi
         const getLecturerKeyForLimit = (record: any): string => {
             if (record.lecturer_user_id) return `uid_${record.lecturer_user_id}`;
-            if (record.lecturer?.id)     return `uid_${record.lecturer?.id}`;
+            if (record.lecturer?.id) return `uid_${record.lecturer?.id}`;
             const normalizedName = (record.lecturer_name || '')
                 .trim()
                 .toLowerCase()
