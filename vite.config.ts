@@ -33,12 +33,32 @@ export default defineConfig(({ mode }) => {
           secure: false,
           ws: true,
         },
+        '/api/wa-proxy': {
+          target: env.WA_API_URL || 'https://wa-api.vokasiuny.my.id',
+          changeOrigin: true,
+          secure: false,
+          rewrite: (path) => {
+            const url = new URL(path, 'http://localhost');
+            return url.searchParams.get('path') || '/health';
+          },
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => {
+              if (env.WA_API_KEY) {
+                proxyReq.setHeader('X-Api-Key', env.WA_API_KEY);
+              }
+            });
+          },
+        },
       },
     },
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  esbuild: {
+    drop: mode === 'production' ? ['console', 'debugger'] : [],
+  },
   build: {
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks: {

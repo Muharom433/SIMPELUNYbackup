@@ -25,8 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuthContext } from '../contexts/AuthContext';
 
-const WA_API_URL = (import.meta.env.VITE_WA_API_URL || 'https://wa-api.vokasiuny.my.id').replace(/\/$/, '');
-const WA_API_KEY = import.meta.env.VITE_WA_API_KEY || '';
+const WA_PROXY_BASE = import.meta.env.DEV ? '/api/wa-proxy' : '/.netlify/functions/wa-proxy';
 
 interface WahaSessionInfo {
   name: string;
@@ -104,13 +103,11 @@ async function waFetch<T = any>(path: string, options: RequestInit = {}): Promis
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
-  if (WA_API_KEY) {
-    headers['X-Api-Key'] = WA_API_KEY;
-  }
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(`${WA_API_URL}${path}`, { ...options, headers });
+  const url = `${WA_PROXY_BASE}?path=${encodeURIComponent(path)}`;
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.detail || data.message || `HTTP ${res.status}`);
