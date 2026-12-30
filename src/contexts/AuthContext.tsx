@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { User } from '../types';
 
@@ -14,6 +14,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const USER_SAFE_COLS = 'id,email,full_name,identity_number,role,department_id,created_at,updated_at,username,study_program_id,phone_number,address,attachments,is_homebase,jabatan,Id_Pangkat,Address,pangkat_golongan';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [profile, setProfile] = useState<User | null>(null);
@@ -27,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (supabase) {
                 const { data: freshUser, error } = await supabase
                     .from('users')
-                    .select('*')
+                    .select(USER_SAFE_COLS)
                     .eq('id', user.id)
                     .single();
 
@@ -72,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         if (supabase) {
                             const { data: freshUser, error } = await supabase
                                 .from('users')
-                                .select('*')
+                                .select(USER_SAFE_COLS)
                                 .eq('id', parsedUser.id)
                                 .single();
 
@@ -144,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Fetch full user details to ensure we have all fields including attachments
             const { data: fullUserProfile, error: profileError } = await supabase
                 .from('users')
-                .select('*')
+                .select(USER_SAFE_COLS)
                 .eq('id', authResponse.user_id)
                 .single();
 

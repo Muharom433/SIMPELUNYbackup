@@ -103,6 +103,17 @@ async function waFetch<T = any>(path: string, options: RequestInit = {}): Promis
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
+  if (!headers['X-User-Id']) {
+    try {
+      const cached = localStorage.getItem('faculty_user');
+      const parsed = cached ? JSON.parse(cached) : null;
+      if (parsed?.id) {
+        headers['X-User-Id'] = String(parsed.id);
+      }
+    } catch {
+      // Ignore malformed localStorage cache
+    }
+  }
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }

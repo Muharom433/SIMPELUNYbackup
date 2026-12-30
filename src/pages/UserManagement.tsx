@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -525,7 +525,7 @@ const UserManagement: React.FC = () => {
 
       // Start building the query
       let query = supabase.from('users').select(`
-        *,
+        id,email,full_name,identity_number,role,department_id,created_at,updated_at,username,study_program_id,phone_number,address,attachments,is_homebase,jabatan,Id_Pangkat,Address,pangkat_golongan,
         department:departments(id, name, code),
         study_program:study_programs(id, name, code)
       `, { count: 'exact' });
@@ -991,7 +991,7 @@ const UserManagement: React.FC = () => {
 
       // Build query without pagination to get ALL filtered users
       let query = supabase.from('users').select(`
-        *,
+        id,email,full_name,identity_number,role,department_id,created_at,updated_at,username,study_program_id,phone_number,address,attachments,is_homebase,jabatan,Id_Pangkat,Address,pangkat_golongan,
         department:departments(id, name, code),
         study_program:study_programs(id, name, code)
       `);

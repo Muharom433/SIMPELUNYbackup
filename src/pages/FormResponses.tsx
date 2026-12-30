@@ -308,11 +308,19 @@ const FormResponses: React.FC = () => {
 
             const displayFields = fields.filter(f => !['header', 'paragraph'].includes(f.field_type));
 
+            const esc = (str: unknown) =>
+                String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+
             const html = `
         <!DOCTYPE html>
         <html>
         <head>
-          <title>${form?.title || 'Form Responses'}</title>
+          <title>${esc(form?.title || 'Form Responses')}</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 20px; }
             h1 { font-size: 24px; margin-bottom: 5px; }
@@ -330,20 +338,20 @@ const FormResponses: React.FC = () => {
           </style>
         </head>
         <body>
-          <h1>${form?.title || 'Form Responses'}</h1>
-          <h2>${form?.description || ''}</h2>
+          <h1>${esc(form?.title || 'Form Responses')}</h1>
+          <h2>${esc(form?.description || '')}</h2>
           <div class="filters">
-            ${departmentFilter !== 'all' ? `Department: ${departments.find(d => d.id === departmentFilter)?.name || '-'} | ` : ''}
-            ${studyProgramFilter !== 'all' ? `Study Program: ${studyPrograms.find(s => s.id === studyProgramFilter)?.name || '-'} | ` : ''}
-            ${dateFrom ? `From: ${dateFrom} | ` : ''}
-            ${dateTo ? `To: ${dateTo} | ` : ''}
+            ${departmentFilter !== 'all' ? `Department: ${esc(departments.find(d => d.id === departmentFilter)?.name || '-')} | ` : ''}
+            ${studyProgramFilter !== 'all' ? `Study Program: ${esc(studyPrograms.find(s => s.id === studyProgramFilter)?.name || '-')} | ` : ''}
+            ${dateFrom ? `From: ${esc(dateFrom)} | ` : ''}
+            ${dateTo ? `To: ${esc(dateTo)} | ` : ''}
             Total: ${filteredResponses.length} responses
           </div>
           <table>
             <thead>
               <tr>
                 <th>No</th>
-                ${displayFields.map(f => `<th>${f.label}</th>`).join('')}
+                ${displayFields.map(f => `<th>${esc(f.label)}</th>`).join('')}
               </tr>
             </thead>
             <tbody>
@@ -353,9 +361,10 @@ const FormResponses: React.FC = () => {
                   ${displayFields.map(f => {
                 if (f.field_type === 'signature') {
                     const sigData = getSignatureData(response, f.id);
-                    return sigData ? `<td><img src="${sigData}" style="max-height:40px;max-width:100px;" /></td>` : '<td>-</td>';
+                    const safeSig = sigData && sigData.startsWith('data:image/') ? sigData : '';
+                    return safeSig ? `<td><img src="${esc(safeSig)}" style="max-height:40px;max-width:100px;" /></td>` : '<td>-</td>';
                 }
-                return `<td>${getFieldValue(response, f.id)}</td>`;
+                return `<td>${esc(getFieldValue(response, f.id))}</td>`;
             }).join('')}
                 </tr>
               `).join('')}
