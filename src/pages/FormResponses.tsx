@@ -44,11 +44,16 @@ const FormResponses: React.FC = () => {
     const { profile } = useAuth();
     const { getText } = useLanguage();
 
+    const PAGE_SIZE = 25;
     const [form, setForm] = useState<Form | null>(null);
     const [fields, setFields] = useState<FormField[]>([]);
     const [responses, setResponses] = useState<FormResponseWithValues[]>([]);
+    const [totalCount, setTotalCount] = useState<number>(0);
+    const [page, setPage] = useState<number>(0);
     const [loading, setLoading] = useState(true);
+    const [fetchingResponses, setFetchingResponses] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [departmentFilter, setDepartmentFilter] = useState<string>('all');
     const [studyProgramFilter, setStudyProgramFilter] = useState<string>('all');
     const [dateFrom, setDateFrom] = useState<string>('');
@@ -63,74 +68,108 @@ const FormResponses: React.FC = () => {
     const [repairing, setRepairing] = useState(false);
     const printRef = useRef<HTMLDivElement>(null);
 
-    // Load data
+    // Debounce search input (400ms)
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm.trim());
+            setPage(0);
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    // Reset page when filters change
+    useEffect(() => {
+        setPage(0);
+    }, [departmentFilter, studyProgramFilter, dateFrom, dateTo]);
+
+    // Load form & filter metadata once
     useEffect(() => {
         if (formId) {
-            loadData();
+            loadMetadata();
         }
     }, [formId]);
 
-    const loadData = async () => {
+    // Load paginated responses whenever page / debounced search / filters change
+    useEffect(() => {
+        if (formId && fields.length >= 0 && form) {
+            loadResponses();
+        }
+    }, [formId, form, page, debouncedSearch, departmentFilter, studyProgramFilter, dateFrom, dateTo]);
+
+    const loadMetadata = async () => {
         try {
             setLoading(true);
-
-            // Load form
-            const { data: formData, error: formError } = await supabase
-                .from('forms')
-                .select('*')
-                .eq('id', formId)
-                .single();
+            const [{ data: formData, error: formError }, { data: fieldsData, error: fieldsError }, { data: deptsData }, { data: prodiData }] = await Promise.all([
+                supabase.from('forms').select('*').eq('id', formId).single(),
+                supabase.from('form_fields').select('*').eq('form_id', formId).order('field_order'),
+                supabase.from('departments').select('id, name'),
+                supabase.from('study_programs').select('id, name').eq('status', 'show'),
+            ]);
 
             if (formError) throw formError;
-            setForm(formData);
-
-            // Load fields
-            const { data: fieldsData, error: fieldsError } = await supabase
-                .from('form_fields')
-                .select('*')
-                .eq('form_id', formId)
-                .order('field_order');
-
             if (fieldsError) throw fieldsError;
-            setFields(fieldsData || []);
 
-            // Load responses with values
-            const { data: responsesData, error: responsesError } = await supabase
+            setForm(formData);
+            setFields(fieldsData || []);
+            setDepartments(deptsData || []);
+            setStudyPrograms(prodiData || []);
+        } catch (error: any) {
+            toast.error(getText('Failed to load form metadata', 'Gagal memuat data formulir'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const loadData = () => loadResponses();
+
+    const loadResponses = async () => {
+        try {
+            setFetchingResponses(true);
+            const from = page * PAGE_SIZE;
+            const to = from + PAGE_SIZE - 1;
+
+            let query = supabase
                 .from('form_responses')
                 .select(`
           *,
           values:form_response_values(*),
-          respondent:users!respondent_id(full_name),
           department:departments(name),
           study_program:study_programs(name)
-        `)
+        `, { count: 'exact' })
                 .eq('form_id', formId)
-                .order('submitted_at', { ascending: false });
+                .order('submitted_at', { ascending: false })
+                .range(from, to);
+
+            if (debouncedSearch) {
+                const safe = debouncedSearch.replace(/[%_]/g, ' ').trim();
+                if (safe) {
+                    query = query.ilike('search_text', `%${safe}%`);
+                }
+            }
+            if (departmentFilter !== 'all') {
+                query = query.eq('department_id', departmentFilter);
+            }
+            if (studyProgramFilter !== 'all') {
+                query = query.eq('study_program_id', studyProgramFilter);
+            }
+            if (dateFrom) {
+                query = query.gte('submitted_at', new Date(dateFrom).toISOString());
+            }
+            if (dateTo) {
+                query = query.lte('submitted_at', new Date(dateTo + 'T23:59:59').toISOString());
+            }
+
+            const { data: responsesData, count, error: responsesError } = await query;
 
             if (responsesError) throw responsesError;
+            setTotalCount(count || 0);
 
-            // === DIAGNOSTIK: cek kondisi data ===
-            if (responsesData && responsesData.length > 0) {
-                const sample = responsesData.slice(0, 5);
-                console.log('[DIAG] Sample 5 responses pertama:');
-                sample.forEach((r: any, i: number) => {
-                    console.log(`  [${i}] id=${r.id}, submitted=${r.submitted_at}, values.length=${(r.values||[]).length}`, r.values?.slice(0,2));
-                });
-                const emptyCount = responsesData.filter((r: any) => (r.values||[]).length === 0).length;
-                const hasValues = responsesData.filter((r: any) => (r.values||[]).length > 0).length;
-                console.log(`[DIAG] Total: ${responsesData.length} responses | punya values: ${hasValues} | values kosong: ${emptyCount}`);
-            }
-            // === END DIAGNOSTIK ===
-
-            // === AUTO-RECOVERY: remap orphaned field_ids ke field saat ini ===
+            // Auto-recovery remap for any legacy orphaned field_ids
             let fixedResponses = responsesData || [];
             let detectedRemap: Record<string, string> = {};
 
-            if (fieldsData && fixedResponses.length > 0) {
-                const currentFieldIds = new Set(fieldsData.map((f: any) => f.id));
-
-                // Kumpulkan orphaned field_ids berurutan sesuai field_order dalam 1 response
-                // Gunakan response pertama (paling lama) sebagai acuan urutan
+            if (fields.length > 0 && fixedResponses.length > 0) {
+                const currentFieldIds = new Set(fields.map((f: any) => f.id));
                 const sortedByOldest = [...fixedResponses].sort(
                     (a: any, b: any) => new Date(a.submitted_at).getTime() - new Date(b.submitted_at).getTime()
                 );
@@ -146,12 +185,11 @@ const FormResponses: React.FC = () => {
                             seenOrphan.add(v.field_id);
                         }
                     }
-                    if (orphanedIdsOrdered.length > 0) break; // cukup dari 1 response saja
+                    if (orphanedIdsOrdered.length > 0) break;
                 }
 
                 if (orphanedIdsOrdered.length > 0) {
-                    // Buat mapping: orphanedFieldId → currentFieldId (by field_order position)
-                    const sortedCurrentFields = [...fieldsData].sort(
+                    const sortedCurrentFields = [...fields].sort(
                         (a: any, b: any) => a.field_order - b.field_order
                     );
                     orphanedIdsOrdered.forEach((orphanId, idx) => {
@@ -160,7 +198,6 @@ const FormResponses: React.FC = () => {
                         }
                     });
 
-                    // Terapkan remap untuk tampilan (sementara)
                     fixedResponses = fixedResponses.map((r: any) => ({
                         ...r,
                         values: (r.values || []).map((v: any) => ({
@@ -171,68 +208,50 @@ const FormResponses: React.FC = () => {
 
                     setHasOrphanedData(true);
                     setRepairMapping(detectedRemap);
-                    console.warn('[FormResponses] Orphaned data ditemukan. Remap:', detectedRemap);
                 } else {
                     setHasOrphanedData(false);
                     setRepairMapping({});
                 }
             }
-            // === END AUTO-RECOVERY ===
 
             setResponses(fixedResponses);
-
-            // Load departments & study programs for filters
-            const { data: deptsData } = await supabase.from('departments').select('id, name');
-            const { data: prodiData } = await supabase.from('study_programs').select('id, name').eq('status', 'show');
-            setDepartments(deptsData || []);
-            setStudyPrograms(prodiData || []);
-
         } catch (error: any) {
             toast.error(getText('Failed to load responses', 'Gagal memuat respons'));
         } finally {
-            setLoading(false);
+            setFetchingResponses(false);
         }
     };
 
-    // Filter responses
-    const filteredResponses = useMemo(() => {
-        return responses.filter((response) => {
-            // Search filter
-            const searchLower = searchTerm.toLowerCase();
-            const matchesSearch = !searchTerm ||
-                response.respondent_name?.toLowerCase().includes(searchLower) ||
-                response.respondent_email?.toLowerCase().includes(searchLower) ||
-                response.respondent?.full_name?.toLowerCase().includes(searchLower);
+    const filteredResponses = responses;
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
-            // Department filter
-            const matchesDepartment = departmentFilter === 'all' || response.department_id === departmentFilter;
-
-            // Study Program filter
-            const matchesStudyProgram = studyProgramFilter === 'all' || response.study_program_id === studyProgramFilter;
-
-            // Date filter
-            const responseDate = new Date(response.submitted_at);
-            const matchesDateFrom = !dateFrom || responseDate >= new Date(dateFrom);
-            const matchesDateTo = !dateTo || responseDate <= new Date(dateTo + 'T23:59:59');
-
-            return matchesSearch && matchesDepartment && matchesStudyProgram && matchesDateFrom && matchesDateTo;
-        });
-    }, [responses, searchTerm, departmentFilter, studyProgramFilter, dateFrom, dateTo]);
-
-    // Get field value from response (text only, for table display)
+    // Get field value from response (with answers_snapshot fallback like Google Sheets)
     const getFieldValue = (response: FormResponseWithValues, fieldId: string): string => {
         const value = response.values?.find((v) => v.field_id === fieldId);
-        if (!value) return '-';
-
-        if (value.signature_data) return '__SIGNATURE__'; // Special marker for signature
-        if (value.value_array && value.value_array.length > 0) return value.value_array.join(', ');
-        return value.value || '-';
+        if (value) {
+            if (value.signature_data) return '__SIGNATURE__';
+            if (value.value_array && value.value_array.length > 0) return value.value_array.join(', ');
+            if (value.value) return value.value;
+        }
+        const field = fields.find((f) => f.id === fieldId);
+        const snapVal = field ? (response as any).answers_snapshot?.[field.label] : undefined;
+        if (typeof snapVal === 'string' && snapVal) {
+            if (snapVal.startsWith('data:image/')) return '__SIGNATURE__';
+            return snapVal;
+        }
+        return '-';
     };
 
-    // Get signature data for a field
+    // Get signature data for a field (with answers_snapshot fallback)
     const getSignatureData = (response: FormResponseWithValues, fieldId: string): string | null => {
         const value = response.values?.find((v) => v.field_id === fieldId);
-        return value?.signature_data || null;
+        if (value?.signature_data) return value.signature_data;
+        const field = fields.find((f) => f.id === fieldId);
+        const snapVal = field ? (response as any).answers_snapshot?.[field.label] : undefined;
+        if (typeof snapVal === 'string' && snapVal.startsWith('data:image/')) {
+            return snapVal;
+        }
+        return null;
     };
 
     // Repair orphaned field_ids permanently in DB
@@ -440,7 +459,7 @@ const FormResponses: React.FC = () => {
                         <div>
                             <h1 className="text-2xl font-bold text-gray-900">{form.title}</h1>
                             <p className="text-gray-600">
-                                {filteredResponses.length} {getText('responses', 'respons')}
+                                {totalCount} {getText('responses', 'respons')}
                             </p>
                         </div>
                     </div>
@@ -503,7 +522,7 @@ const FormResponses: React.FC = () => {
                                     type="text"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder={getText('Search by name or email...', 'Cari nama atau email...')}
+                                    placeholder={getText('Search any answer (like Google Sheets)...', 'Cari apa saja di semua kolom jawaban...')}
                                     className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                             </div>
@@ -559,13 +578,13 @@ const FormResponses: React.FC = () => {
                             onClick={loadData}
                             className="p-2.5 border border-gray-300 rounded-lg hover:bg-gray-50"
                         >
-                            <RefreshCw className="h-5 w-5 text-gray-600" />
+                            <RefreshCw className={`h-5 w-5 text-gray-600 ${fetchingResponses ? 'animate-spin text-blue-600' : ''}`} />
                         </button>
                     </div>
                 </div>
 
                 {/* Responses Table */}
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className={`bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden transition-opacity duration-150 ${fetchingResponses ? 'opacity-60' : 'opacity-100'}`}>
                     {filteredResponses.length === 0 ? (
                         <div className="p-12 text-center">
                             <Users className="h-16 w-16 text-gray-300 mx-auto mb-4" />
@@ -586,7 +605,6 @@ const FormResponses: React.FC = () => {
                                 <thead className="bg-gray-50 border-b border-gray-200">
                                     <tr>
                                         <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase">No</th>
-                                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase">{getText('Name', 'Nama')}</th>
                                         <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase">{getText('Submitted', 'Waktu')}</th>
                                         {displayFields.map((field) => (
                                             <th key={field.id} className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase truncate max-w-[150px]">
@@ -599,16 +617,8 @@ const FormResponses: React.FC = () => {
                                 <tbody className="divide-y divide-gray-200">
                                     {filteredResponses.map((response, index) => (
                                         <tr key={response.id} className="hover:bg-gray-50">
-                                            <td className="px-6 py-4 text-sm text-gray-600">{index + 1}</td>
-                                            <td className="px-6 py-4">
-                                                <div className="text-sm font-medium text-gray-900">
-                                                    {response.respondent_name || response.respondent?.full_name || '-'}
-                                                </div>
-                                                {response.respondent_email && (
-                                                    <div className="text-xs text-gray-500">{response.respondent_email}</div>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4 text-sm text-gray-600">
+                                            <td className="px-6 py-4 text-sm text-gray-600">{page * PAGE_SIZE + index + 1}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-600 whitespace-nowrap">
                                                 {format(new Date(response.submitted_at), 'dd MMM yyyy, HH:mm')}
                                             </td>
                                             {displayFields.map((field) => (
@@ -645,6 +655,37 @@ const FormResponses: React.FC = () => {
                                     ))}
                                 </tbody>
                             </table>
+                        </div>
+                    )}
+
+                    {/* Pagination Controls */}
+                    {totalCount > PAGE_SIZE && (
+                        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm">
+                            <span className="text-gray-600">
+                                {getText(
+                                    `Showing ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, totalCount)} of ${totalCount} responses`,
+                                    `Menampilkan ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, totalCount)} dari ${totalCount} respons`
+                                )}
+                            </span>
+                            <div className="flex items-center space-x-2">
+                                <button
+                                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                                    disabled={page === 0}
+                                    className="cursor-pointer px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {getText('Previous', 'Sebelumnya')}
+                                </button>
+                                <span className="px-3 py-1.5 font-semibold text-gray-800">
+                                    {page + 1} / {totalPages}
+                                </span>
+                                <button
+                                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                                    disabled={page >= totalPages - 1}
+                                    className="cursor-pointer px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {getText('Next', 'Berikutnya')}
+                                </button>
+                            </div>
                         </div>
                     )}
                 </div>

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     FileText,
     Plus,
@@ -150,20 +150,52 @@ const FormManagement: React.FC = () => {
         }
     };
 
-    // Delete form
+    // Delete form along with all its responses, values, and fields
     const handleDelete = async (formId: string) => {
         try {
             setProcessingId(formId);
 
-            const { error } = await supabase.from('forms').delete().eq('id', formId);
+            // 1. Ambil semua ID respons milik form ini
+            const { data: respRows, error: respFetchErr } = await supabase
+                .from('form_responses')
+                .select('id')
+                .eq('form_id', formId);
+            if (respFetchErr) throw respFetchErr;
 
+            // 2. Hapus form_response_values secara bertahap (chunk 200)
+            const respIds = (respRows || []).map((r) => r.id);
+            for (let i = 0; i < respIds.length; i += 200) {
+                const chunk = respIds.slice(i, i + 200);
+                const { error: valDelErr } = await supabase
+                    .from('form_response_values')
+                    .delete()
+                    .in('response_id', chunk);
+                if (valDelErr) throw valDelErr;
+            }
+
+            // 3. Hapus form_responses
+            const { error: respDelErr } = await supabase
+                .from('form_responses')
+                .delete()
+                .eq('form_id', formId);
+            if (respDelErr) throw respDelErr;
+
+            // 4. Hapus form_fields
+            const { error: fieldDelErr } = await supabase
+                .from('form_fields')
+                .delete()
+                .eq('form_id', formId);
+            if (fieldDelErr) throw fieldDelErr;
+
+            // 5. Terakhir hapus formulir induknya
+            const { error } = await supabase.from('forms').delete().eq('id', formId);
             if (error) throw error;
 
             setForms((prev) => prev.filter((f) => f.id !== formId));
             setShowDeleteConfirm(null);
-            toast.success(getText('Form deleted', 'Formulir dihapus'));
+            toast.success(getText('Form and its data deleted', 'Formulir dan seluruh isinya berhasil dihapus'));
         } catch (error: any) {
-            toast.error(getText('Failed to delete form', 'Gagal menghapus formulir'));
+            toast.error(error?.message || getText('Failed to delete form', 'Gagal menghapus formulir'));
         } finally {
             setProcessingId(null);
         }

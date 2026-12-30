@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, ChevronDown, X, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { FieldDataSource } from '../types/form';
@@ -47,36 +47,67 @@ const DynamicDropdown: React.FC<DynamicDropdownProps> = ({
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [loading, setLoading] = useState(false);
     const [dynamicOptions, setDynamicOptions] = useState<DynamicDropdownOption[]>([]);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
-    // Fetch dynamic options from data source
-    const fetchOptions = useCallback(async () => {
-        if (!dataSource) return;
+    // Debounce search input (350ms) so server is not hit on every keystroke
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm.trim());
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    // Fetch dynamic options from data source (whitelisted tables + safe columns + limit 30)
+    const fetchOptions = useCallback(async (term: string) => {
+        const ALLOWED_TABLES = new Set(['users', 'departments', 'study_programs']);
+        if (!dataSource?.table || !dataSource?.displayField || !ALLOWED_TABLES.has(dataSource.table)) {
+            setDynamicOptions([]);
+            return;
+        }
+        if (dataSource.displayField.toLowerCase().includes('password')) {
+            setDynamicOptions([]);
+            return;
+        }
 
         setLoading(true);
         try {
-            let query = supabase.from(dataSource.table).select('*');
+            const cols = new Set<string>([dataSource.displayField]);
+            if (dataSource.valueField) cols.add(dataSource.valueField);
+            else cols.add('id');
+            if (dataSource.table === 'users') cols.add('identity_number');
+
+            let query = supabase
+                .from(dataSource.table)
+                .select(Array.from(cols).join(','))
+                .limit(30);
 
             // Apply filters
             if (dataSource.filter) {
                 Object.entries(dataSource.filter).forEach(([key, val]) => {
                     if (Array.isArray(val)) {
                         query = query.in(key, val);
-                    } else {
+                    } else if (val !== undefined && val !== '') {
                         query = query.eq(key, val);
                     }
                 });
             }
+
+            if (term) {
+                query = query.ilike(dataSource.displayField, `%${term}%`);
+            }
+
+            query = query.order(dataSource.displayField, { ascending: true });
 
             const { data, error: fetchError } = await query;
 
             if (fetchError) throw fetchError;
 
             const options: DynamicDropdownOption[] = (data || []).map((item: any) => ({
-                value: item[dataSource.valueField || 'id'],
-                label: item[dataSource.displayField],
+                value: item[dataSource.valueField || 'id'] ?? item[dataSource.displayField],
+                label: String(item[dataSource.displayField] ?? ''),
                 subtitle: dataSource.table === 'users' ? item.identity_number : undefined,
             }));
 
@@ -88,12 +119,12 @@ const DynamicDropdown: React.FC<DynamicDropdownProps> = ({
         }
     }, [dataSource]);
 
-    // Fetch on mount if data source exists
+    // Fetch only when dropdown is opened or debounced search changes (never dump full table on mount)
     useEffect(() => {
-        if (dataSource) {
-            fetchOptions();
+        if (dataSource && isOpen) {
+            fetchOptions(debouncedSearch);
         }
-    }, [dataSource, fetchOptions]);
+    }, [dataSource, isOpen, debouncedSearch, fetchOptions]);
 
     // Combine static (manual) options with dynamic (data source) options
     const allOptions = useMemo(() => {

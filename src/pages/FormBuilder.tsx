@@ -71,26 +71,11 @@ const FIELD_TYPES: {
         { type: 'paragraph', label: 'Paragraph', labelId: 'Paragraf', icon: FileText, category: 'special' },
     ];
 
-// Data source options with multi-role support
+// Data source options (whitelisted tables only)
 const DATA_SOURCES = [
-    // Single role options
-    { table: 'users', filter: { role: 'lecturer' }, label: 'Dosen', displayField: 'full_name' },
-    { table: 'users', filter: { role: 'staff' }, label: 'Tenaga Kependidikan (Staff)', displayField: 'full_name' },
-    { table: 'users', filter: { role: 'student' }, label: 'Mahasiswa', displayField: 'full_name' },
-    { table: 'users', filter: { role: 'laboratory' }, label: 'Laboran', displayField: 'full_name' },
-    { table: 'users', filter: { role: 'super_admin' }, label: 'Super Admin', displayField: 'full_name' },
-    { table: 'users', filter: { role: 'department_admin' }, label: 'Admin Departemen', displayField: 'full_name' },
-
-    // Combined role options
-    { table: 'users', filter: { role: ['lecturer', 'staff'] }, label: 'Dosen + Staff', displayField: 'full_name' },
-    { table: 'users', filter: { role: ['lecturer', 'staff', 'super_admin'] }, label: 'Dosen + Staff + Admin', displayField: 'full_name' },
-    { table: 'users', filter: { role: ['lecturer', 'staff', 'laboratory'] }, label: 'Dosen + Staff + Laboran', displayField: 'full_name' },
-    { table: 'users', filter: { role: ['super_admin', 'department_admin'] }, label: 'Semua Admin', displayField: 'full_name' },
-    { table: 'users', filter: {}, label: 'Semua Pengguna', displayField: 'full_name' },
-
-    // Other tables
-    { table: 'departments', filter: {}, label: 'Departemen', displayField: 'name' },
-    { table: 'study_programs', filter: {}, label: 'Program Studi', displayField: 'name' },
+    { table: 'users', filter: {}, label: 'Pengguna (users)', displayField: 'full_name' },
+    { table: 'departments', filter: {}, label: 'Departemen (departments)', displayField: 'name' },
+    { table: 'study_programs', filter: {}, label: 'Program Studi (study_programs)', displayField: 'name' },
 ];
 
 // Theme colors
@@ -416,17 +401,23 @@ const FormBuilder: React.FC = () => {
                 const idMapping: Record<string, string> = {};
 
                 for (const [index, field] of fields.entries()) {
-                    const { id, isNew, ...fieldData } = field;
                     const payload = {
-                        ...fieldData,
                         form_id: savedFormId!,
+                        field_type: field.field_type,
+                        label: field.label,
+                        placeholder: field.placeholder || null,
+                        helper_text: field.helper_text || null,
+                        is_required: Boolean(field.is_required),
+                        options: field.options || null,
+                        data_source: field.data_source || null,
+                        validation: field.validation || null,
                         field_order: index,
-                        settings: fieldData.settings
-                            ? { ...fieldData.settings, conditions: undefined }
+                        settings: field.settings
+                            ? { ...field.settings, conditions: undefined }
                             : null,
                     };
 
-                    if (isNew) {
+                    if (field.isNew || field.id.startsWith('new-')) {
                         // Insert field baru
                         const { data: inserted, error: insertErr } = await supabase
                             .from('form_fields')
@@ -434,15 +425,15 @@ const FormBuilder: React.FC = () => {
                             .select('id')
                             .single();
                         if (insertErr) throw insertErr;
-                        idMapping[id] = inserted.id;
+                        idMapping[field.id] = inserted.id;
                     } else {
                         // Update field yang sudah ada — ID tetap sama, responses aman
                         const { error: updateErr } = await supabase
                             .from('form_fields')
                             .update(payload)
-                            .eq('id', id);
+                            .eq('id', field.id);
                         if (updateErr) throw updateErr;
-                        idMapping[id] = id; // ID tidak berubah
+                        idMapping[field.id] = field.id; // ID tidak berubah
                     }
                 }
 
@@ -975,23 +966,29 @@ const FormBuilder: React.FC = () => {
                                                             <span className="text-sm text-gray-600">{getText('Required', 'Wajib')}</span>
                                                         </label>
 
-                                                        {/* Data Source (for dropdown) */}
+                                                        {/* Data Source (for dropdown - safe table whitelist) */}
                                                         {field.field_type === 'dropdown' && (
                                                             <div className="flex items-center space-x-2">
-                                                                <Link className="h-4 w-4 text-gray-400" />
+                                                                <Link className="h-4 w-4 text-gray-400 flex-shrink-0" />
                                                                 <select
-                                                                    value={field.data_source ? JSON.stringify(field.data_source) : ''}
+                                                                    value={
+                                                                        field.data_source
+                                                                            ? JSON.stringify(
+                                                                                  DATA_SOURCES.find((ds) => ds.table === field.data_source?.table) ||
+                                                                                      DATA_SOURCES[0]
+                                                                              )
+                                                                            : ''
+                                                                    }
                                                                     onChange={(e) => {
                                                                         const ds = e.target.value ? JSON.parse(e.target.value) : null;
-                                                                        // Keep manual options - don't clear them!
                                                                         updateField(field.id, { data_source: ds });
                                                                     }}
-                                                                    className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                                                    className="text-sm border border-gray-300 rounded px-2 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500"
                                                                 >
                                                                     <option value="">{getText('Manual only', 'Hanya manual')}</option>
                                                                     {DATA_SOURCES.map((ds, i) => (
                                                                         <option key={i} value={JSON.stringify(ds)}>
-                                                                            {ds.label} {field.options && field.options.length > 0 ? '+ Manual' : ''}
+                                                                            {ds.label}
                                                                         </option>
                                                                     ))}
                                                                 </select>

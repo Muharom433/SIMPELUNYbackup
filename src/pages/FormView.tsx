@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     FileText,
@@ -270,17 +270,51 @@ const FormView: React.FC = () => {
                 }
             }
 
-            // Create response
+            const respondentName = nameField ? (values[nameField.id] as string) : null;
+            const respondentEmail = emailField ? (values[emailField.id] as string) : null;
+            const respondentPhone = phoneField ? (values[phoneField.id] as string) : null;
+
+            // Build Google-Sheet-style snapshot & search_text
+            const answersSnapshot: Record<string, string> = {};
+            const searchParts: string[] = [];
+            if (respondentName) searchParts.push(respondentName);
+            if (respondentEmail) searchParts.push(respondentEmail);
+            if (respondentPhone) searchParts.push(respondentPhone);
+
+            const answerFields = visibleFields.filter(
+                (f) => f.field_type !== 'header' && f.field_type !== 'paragraph'
+            );
+
+            for (const field of answerFields) {
+                const val = values[field.id];
+                const sigData =
+                    field.field_type === 'signature' ? signatureRefs.current[field.id]?.toDataURL() : null;
+                if (sigData) {
+                    answersSnapshot[field.label] = sigData;
+                } else if (Array.isArray(val)) {
+                    const joined = val.join(', ');
+                    answersSnapshot[field.label] = joined;
+                    if (joined) searchParts.push(joined);
+                } else {
+                    const strVal = typeof val === 'string' ? val : '';
+                    answersSnapshot[field.label] = strVal;
+                    if (strVal) searchParts.push(strVal);
+                }
+            }
+
+            // Create response (pure Google Form style — not tied to logged-in user/role)
             const { data: response, error: responseError } = await supabase
                 .from('form_responses')
                 .insert({
                     form_id: actualFormId,
-                    respondent_id: profile?.id || null,
-                    respondent_name: nameField ? (values[nameField.id] as string) : profile?.full_name || null,
-                    respondent_email: emailField ? (values[emailField.id] as string) : profile?.email || null,
-                    respondent_phone: phoneField ? (values[phoneField.id] as string) : null,
+                    respondent_id: null,
+                    respondent_name: respondentName,
+                    respondent_email: respondentEmail,
+                    respondent_phone: respondentPhone,
                     department_id: selectedUserDepartmentId,
                     study_program_id: selectedUserStudyProgramId,
+                    answers_snapshot: answersSnapshot,
+                    search_text: searchParts.join(' '),
                 })
                 .select()
                 .single();
@@ -288,21 +322,19 @@ const FormView: React.FC = () => {
             if (responseError) throw responseError;
 
             // Create response values
-            const responseValues = visibleFields
-                .filter((f) => f.field_type !== 'header' && f.field_type !== 'paragraph')
-                .map((field) => {
-                    const value = values[field.id];
-                    const signatureData =
-                        field.field_type === 'signature' ? signatureRefs.current[field.id]?.toDataURL() : null;
+            const responseValues = answerFields.map((field) => {
+                const value = values[field.id];
+                const signatureData =
+                    field.field_type === 'signature' ? answersSnapshot[field.label] || null : null;
 
-                    return {
-                        response_id: response.id,
-                        field_id: field.id,
-                        value: typeof value === 'string' ? value : null,
-                        value_array: Array.isArray(value) ? value : null,
-                        signature_data: signatureData || null,
-                    };
-                });
+                return {
+                    response_id: response.id,
+                    field_id: field.id,
+                    value: typeof value === 'string' ? value : null,
+                    value_array: Array.isArray(value) ? value : null,
+                    signature_data: signatureData || null,
+                };
+            });
 
             const { error: valuesError } = await supabase.from('form_response_values').insert(responseValues);
 
