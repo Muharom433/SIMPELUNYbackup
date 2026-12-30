@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -275,7 +275,7 @@ const ExamManagement = () => {
         try {
             let query = supabase
                 .from('exams')
-                .select('*, room:rooms(*), lecturer:users!lecturer_id(*), department:departments(*), study_program:study_programs(*)');
+                .select('*, room:rooms(*), lecturer:users!lecturer_id(id, email, full_name, identity_number, role, department_id, study_program_id, phone_number), department:departments(*), study_program:study_programs(*)');
             if (profile?.role === 'department_admin' && profile?.department_id) {
                 query = query.eq('department_id', profile.department_id);
             }

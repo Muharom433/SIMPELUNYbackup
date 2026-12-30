@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -89,7 +89,7 @@ const StudyProgramManagement: React.FC = () => {
         (programsData || []).map(async (program) => {
           const { count, error: countError } = await supabase
             .from('users')
-            .select('*', { count: 'exact', head: true })
+            .select('id', { count: 'exact', head: true })
             .eq('role', 'student')
             .eq('study_program_id', program.id);
 

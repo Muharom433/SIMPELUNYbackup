@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User as UserIcon,
   Edit,
@@ -225,7 +225,7 @@ const Profile: React.FC = () => {
       let query = supabase
         .from('users')
         .select(`
-          *,
+          id, email, full_name, identity_number, role, department_id, created_at, updated_at, username, study_program_id, phone_number, address, attachments, is_homebase, jabatan, Id_Pangkat, Address, pangkat_golongan,
           department:departments(name),
           study_program:study_programs(name)
         `)

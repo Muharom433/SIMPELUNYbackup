@@ -1088,7 +1088,7 @@ const SessionScheduleProgressive = () => {
     try {
       let query = supabase
         .from('users')
-        .select(`*, study_program:study_programs(id, name, department_id)`)
+        .select(`id, email, full_name, identity_number, role, department_id, created_at, updated_at, username, study_program_id, phone_number, address, attachments, is_homebase, jabatan, Id_Pangkat, Address, pangkat_golongan, study_program:study_programs(id, name, department_id)`)
         .eq('role', 'student')
         .order('full_name');
 
@@ -1110,7 +1110,7 @@ const SessionScheduleProgressive = () => {
     try {
       let query = supabase
         .from('users')
-        .select(`*, study_program:study_programs(id, name, department_id)`)
+        .select(`id, email, full_name, identity_number, role, department_id, created_at, updated_at, username, study_program_id, phone_number, address, attachments, is_homebase, jabatan, Id_Pangkat, Address, pangkat_golongan, study_program:study_programs(id, name, department_id)`)
         .eq('role', 'lecturer')
         .order('full_name');
 
