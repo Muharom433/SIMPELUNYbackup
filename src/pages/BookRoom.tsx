@@ -930,6 +930,7 @@ const BookRoom: React.FC = () => {
 
   // State Management
   const [activeTab, setActiveTab] = useState<'course' | 'normal'>('course');
+  const [selectedUserRole, setSelectedUserRole] = useState<string>('student');
   const [showSKSField, setShowSKSField] = useState(false);
   const [todaySchedules, setTodaySchedules] = useState<LectureSchedule[]>([]);
   const [searchedLectureSchedules, setSearchedLectureSchedules] = useState<LectureSchedule[]>([]);
@@ -983,12 +984,14 @@ const BookRoom: React.FC = () => {
   // Success Modal State
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [submittedBookingInfo, setSubmittedBookingInfo] = useState<{
+    id: string;
     name: string;
     studyProgram: string;
     roomName: string;
     date: string;
     startTime: string;
     endTime: string;
+    bookingTab: 'course' | 'normal';
   } | null>(null);
 
 
@@ -1919,6 +1922,7 @@ const BookRoom: React.FC = () => {
           identity_number,
           full_name,
           phone_number,
+          role,
           study_program_id,
           study_programs (
             id,
@@ -1935,6 +1939,7 @@ const BookRoom: React.FC = () => {
         setIdentitySuggestions([]);
         setShowIdentityDropdown(false);
         setIsManualEntry(true);
+        setSelectedUserRole('student');
 
         if (fullNameInputRef.current) fullNameInputRef.current.disabled = false;
         if (phoneInputRef.current) phoneInputRef.current.disabled = false;
@@ -1947,6 +1952,7 @@ const BookRoom: React.FC = () => {
         identity_number: user.identity_number,
         full_name: user.full_name,
         phone_number: user.phone_number || "",
+        role: user.role || "student",
         study_program: user.study_programs?.name || "",
         study_program_id: user.study_program_id || "",
       }));
@@ -1979,6 +1985,7 @@ const BookRoom: React.FC = () => {
     }
 
     setSelectedProgram(user.study_program);
+    setSelectedUserRole(user.role || "student");
     setShowIdentityDropdown(false);
     setIdentitySuggestions([]);
     setIsManualEntry(false);
@@ -2005,6 +2012,7 @@ const BookRoom: React.FC = () => {
         phoneInputRef.current.disabled = false;
       }
       setSelectedProgram(null);
+      setSelectedUserRole('student');
       setIsManualEntry(false);
       setPendingBookings([]);
     } else {
@@ -2382,13 +2390,30 @@ const BookRoom: React.FC = () => {
       return;
     }
 
-    // Validasi Program Studi
-    if (!data.study_program_id || data.study_program_id.trim() === '') {
+    // Validasi Program Studi (wajib hanya untuk mahasiswa; selain mahasiswa boleh kosong)
+    const effectiveRole = (selectedUserRole || 'student').toLowerCase();
+    if (effectiveRole === 'student' && (!data.study_program_id || data.study_program_id.trim() === '')) {
       alert.error(
-        getText("Study program is required", "Program studi wajib diisi"),
+        getText("Study program is required for students", "Program studi wajib diisi untuk mahasiswa"),
         ""
       );
       return;
+    }
+
+    // Validasi Mata Kuliah wajib diisi jika Di Luar Jadwal & tujuan Perkuliahan
+    if (activeTab === 'normal' && data.purpose === 'Class/Lecture') {
+      const enteredCourse =
+        getValues("course_name") ||
+        data.course_name ||
+        selectedNormalCourse?.course_name ||
+        normalCourseSearch.trim();
+      if (!enteredCourse || enteredCourse.trim() === '') {
+        alert.error(
+          getText("Course name is required for lecture bookings", "Mata kuliah wajib diisi untuk tujuan perkuliahan"),
+          ""
+        );
+        return;
+      }
     }
 
     // Validasi Waktu Mulai
@@ -2487,9 +2512,34 @@ const BookRoom: React.FC = () => {
         .from('users')
         .select('id')
         .eq('identity_number', data.identity_number)
-        .single();
+        .maybeSingle();
 
       userId = existingUser?.id || null;
+
+      // Auto-register jika user belum ditemukan (default role: student / mahasiswa)
+      if (!userId && data.identity_number?.trim()) {
+        const cleanId = data.identity_number.trim();
+        const baseUsername = cleanId.toLowerCase().replace(/[^a-z0-9_.-]/g, '') || `user_${Date.now()}`;
+        const regRole = effectiveRole || 'student';
+        const { data: createdUser, error: regError } = await supabase
+          .from('users')
+          .insert({
+            username: baseUsername,
+            email: `${baseUsername}@faculty.edu`,
+            full_name: (data.full_name || '').trim(),
+            identity_number: cleanId,
+            phone_number: (data.phone_number || '').trim(),
+            role: regRole,
+            study_program_id: data.study_program_id?.trim() ? data.study_program_id : null,
+            password: cleanId,
+          })
+          .select('id')
+          .single();
+
+        if (!regError && createdUser?.id) {
+          userId = createdUser.id;
+        }
+      }
 
       // Convert local time to UTC
       const adjustToUTC = (dateStr: string) => {
@@ -2576,13 +2626,14 @@ const BookRoom: React.FC = () => {
         course_code: finalCourseCode,
         class_group: finalClassGroup,
         lecturer_name: finalLecturerName,
-        lecture_schedule_id: finalLectureScheduleId,
+        lecture_schedule_id: activeTab === 'course' ? finalLectureScheduleId : null,
         notes: data.purpose === 'Other' ? (data.notes || null) : null,
         user_info: {
           identity_number: data.identity_number || getValues("identity_number"),
           full_name: data.full_name || getValues("full_name"),
           phone_number: data.phone_number || getValues("phone_number"),
-          study_program_id: data.study_program_id || getValues("study_program_id")
+          study_program_id: data.study_program_id || getValues("study_program_id"),
+          booking_tab: activeTab
         }
       };
 
@@ -2590,7 +2641,11 @@ const BookRoom: React.FC = () => {
 
 
 
-      const { error } = await supabase.from('bookings').insert(bookingData);
+      const { data: insertedBooking, error } = await supabase
+        .from('bookings')
+        .insert(bookingData)
+        .select('id')
+        .single();
       if (error) throw error;
 
       // Get study program name for WhatsApp message
@@ -2602,12 +2657,14 @@ const BookRoom: React.FC = () => {
 
       // Store booking info for success modal
       setSubmittedBookingInfo({
+        id: insertedBooking?.id || '-',
         name: data.full_name || '-',
         studyProgram: programName,
         roomName: roomName,
         date: formattedDate,
         startTime: formattedStart,
         endTime: formattedEnd,
+        bookingTab: activeTab,
       });
 
       // Show success modal instead of alert
@@ -3558,10 +3615,37 @@ const BookRoom: React.FC = () => {
                         />
                       </div>
 
+                      {/* Role (khusus input manual jika user belum terdaftar, default Mahasiswa) */}
+                      {isManualEntry && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            {getText('Role', 'Peran')} *
+                          </label>
+                          <select
+                            value={selectedUserRole}
+                            onChange={(e) => {
+                              const nextRole = e.target.value;
+                              setSelectedUserRole(nextRole);
+                              if (nextRole !== 'student' && !getValues("study_program_id")) {
+                                setValue("study_program_id", "");
+                              }
+                            }}
+                            className="w-full px-3 py-2 bg-white/50 border border-gray-200/50 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                          >
+                            <option value="student">{getText('Student', 'Mahasiswa')}</option>
+                            <option value="lecturer">{getText('Lecturer', 'Dosen')}</option>
+                            <option value="staff">{getText('Staff / Technician', 'Tendik / Teknisi')}</option>
+                          </select>
+                        </div>
+                      )}
+
                       {/* Study Program */}
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          {getText('Study Program', 'Program Studi')} *
+                          {getText('Study Program', 'Program Studi')}{' '}
+                          {selectedUserRole === 'student' ? '*' : (
+                            <span className="text-xs font-normal text-gray-500">({getText('Optional', 'Opsional')})</span>
+                          )}
                         </label>
                         {isManualEntry ? (
                           <select
@@ -3579,7 +3663,7 @@ const BookRoom: React.FC = () => {
                           <input
                             type="text"
                             readOnly
-                            value={selectedProgram || ""}
+                            value={selectedProgram || (selectedUserRole !== 'student' ? getText('Not required (Non-Student)', 'Tidak wajib (Non-Mahasiswa)') : "")}
                             placeholder={getText("Study program will be filled automatically", "Program studi akan terisi otomatis")}
                             className="w-full px-3 py-2 bg-gray-100 border border-gray-200/50 rounded-lg shadow-sm cursor-not-allowed"
                           />
@@ -4128,8 +4212,8 @@ const BookRoom: React.FC = () => {
               {/* Message */}
               <p className="text-gray-600 mb-6">
                 {getText(
-                  'Your room booking request has been submitted successfully. Please wait for approval from the administrator.',
-                  'Permintaan pemesanan ruangan Anda telah berhasil dikirim. Silakan tunggu persetujuan dari administrator.'
+                  'Your room booking request has been submitted. Send the confirmation message via WhatsApp below for fast automatic verification.',
+                  'Permintaan pemesanan ruangan Anda telah berhasil dibuat. Silakan kirim pesan konfirmasi melalui WhatsApp di bawah ini agar segera diproses otomatis.'
                 )}
               </p>
 
@@ -4150,7 +4234,21 @@ const BookRoom: React.FC = () => {
 
               {/* Booking Details */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-left">
-                <p className="text-xs text-blue-600 mb-2 font-medium">{getText('Booking Details:', 'Detail Pemesanan:')}</p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-blue-600 font-medium">{getText('Booking Details:', 'Detail Pemesanan:')}</p>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    submittedBookingInfo.bookingTab === 'course'
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      : 'bg-orange-100 text-orange-800 border border-orange-200'
+                  }`}>
+                    {submittedBookingInfo.bookingTab === 'course'
+                      ? getText('Scheduled', 'Sesuai Jadwal')
+                      : getText('Outside Schedule', 'Di Luar Jadwal')}
+                  </span>
+                </div>
+                <p className="text-xs font-mono text-blue-700 mb-1">
+                  ID: {submittedBookingInfo.id}
+                </p>
                 <p className="text-sm text-blue-800">
                   <strong>{submittedBookingInfo.name}</strong> - {submittedBookingInfo.studyProgram}
                 </p>
@@ -4162,33 +4260,39 @@ const BookRoom: React.FC = () => {
                 </p>
               </div>
 
-              {/* Buttons */}
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    setShowSuccessModal(false);
-                    window.location.reload();
-                  }}
-                  className="flex-1 py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg"
-                >
-                  {getText('OK, Got it!', 'OK, Mengerti!')}
-                </button>
-              </div>
-
-              {/* WhatsApp Contact */}
+              {/* Primary CTA: Send WhatsApp Confirmation */}
               <button
                 onClick={() => {
                   const message = encodeURIComponent(
-                    `Saya ${submittedBookingInfo.name} program studi ${submittedBookingInfo.studyProgram} meminjam ruang ${submittedBookingInfo.roomName} untuk hari dan tanggal ${submittedBookingInfo.date} pukul ${submittedBookingInfo.startTime} - ${submittedBookingInfo.endTime}`
+                    `Yth. *Admin Pengelola Ruangan*,\n\n` +
+                    `Dengan hormat, bersama ini kami sampaikan permohonan konfirmasi peminjaman ruangan dengan rincian sebagai berikut:\n\n` +
+                    `• *ID Peminjaman:* ${submittedBookingInfo.id}\n` +
+                    `• *Jenis Peminjaman:* ${submittedBookingInfo.bookingTab === 'course' ? 'Sesuai Jadwal' : 'Di Luar Jadwal'}\n` +
+                    `• *Nama Peminjam:* ${submittedBookingInfo.name} (${submittedBookingInfo.studyProgram})\n` +
+                    `• *Nama Ruangan:* ${submittedBookingInfo.roomName}\n` +
+                    `• *Tanggal:* ${submittedBookingInfo.date}\n` +
+                    `• *Jam Peminjaman:* ${submittedBookingInfo.startTime} – ${submittedBookingInfo.endTime} WIB\n\n` +
+                    `_Mohon kesediaannya untuk meninjau dan memproses permohonan tersebut. Terima kasih._`
                   );
                   window.open(`https://wa.me/6285869554147?text=${message}`, '_blank');
                 }}
-                className="mt-4 text-sm text-green-600 hover:text-green-700 flex items-center justify-center gap-2 w-full py-2 border border-green-200 rounded-lg hover:bg-green-50 transition-colors"
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 transition-all shadow-lg flex items-center justify-center gap-2"
               >
-                <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
                 </svg>
-                {getText('Send Message to Admin via WhatsApp', 'Kirim Pesan ke Admin via WhatsApp')}
+                {getText('Send Confirmation via WhatsApp', 'Kirim Konfirmasi via WhatsApp')}
+              </button>
+
+              {/* Secondary Close Button */}
+              <button
+                onClick={() => {
+                  setShowSuccessModal(false);
+                  window.location.reload();
+                }}
+                className="mt-3 w-full py-2.5 px-4 text-sm font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition-colors"
+              >
+                {getText('Close', 'Tutup')}
               </button>
             </div>
           </div>

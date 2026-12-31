@@ -33,6 +33,11 @@ export default defineConfig(({ mode }) => {
           secure: false,
           ws: true,
         },
+        '/.netlify/functions/wa-proxy': {
+          target: 'https://simpel-kuliah.netlify.app',
+          changeOrigin: true,
+          secure: false,
+        },
         '/api/wa-proxy': {
           target: env.WA_API_URL || 'https://wa-api.vokasiuny.my.id',
           changeOrigin: true,

@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { format, parseISO, isValid } from 'date-fns';
 import toast from 'react-hot-toast';
+import { wasmNormalizeWaPhone, wasmClientProof } from '../lib/wasm';
 
 // ==================== HELPER COMPONENTS ====================
 const PhotoPlaceholder = ({ title, subtitle, isSmall = false }: { title?: string, subtitle?: string, isSmall?: boolean }) => (
@@ -384,13 +385,29 @@ const BookingManagement: React.FC = () => {
         start_time: string;
         end_time: string;
         notes: string;
+        status: Booking['status'];
     }>({
         room_id: '',
         purpose: '',
         start_time: '',
         end_time: '',
-        notes: ''
+        notes: '',
+        status: 'pending'
     });
+
+    const [showEditReasonModal, setShowEditReasonModal] = useState(false);
+    const [editReason, setEditReason] = useState('');
+    const [sendingEditWa, setSendingEditWa] = useState(false);
+    const [pendingEditWaInfo, setPendingEditWaInfo] = useState<{
+        bookingId: string;
+        phoneNumber?: string;
+        borrowerName: string;
+        roomName: string;
+        startTimeIso: string;
+        endTimeIso: string;
+        purpose: string;
+        status: Booking['status'];
+    } | null>(null);
 
     const [originalRoomId, setOriginalRoomId] = useState<string>('');
 
@@ -827,6 +844,147 @@ const BookingManagement: React.FC = () => {
         window.open(whatsappUrl, '_blank');
     };
 
+    const buildFormalBookingMessage = (
+        kind: 'approved' | 'borrowed' | 'edited',
+        info: {
+            bookingId: string;
+            borrowerName: string;
+            roomName: string;
+            startTimeIso?: string;
+            endTimeIso?: string;
+            purpose?: string;
+            statusLabel?: string;
+            editReason?: string;
+        }
+    ) => {
+        const tanggal = info.startTimeIso ? format(parseISO(info.startTimeIso), 'dd MMMM yyyy') : '-';
+        const jamMulai = info.startTimeIso ? format(parseISO(info.startTimeIso), 'HH:mm') : '-';
+        const jamSelesai = info.endTimeIso ? format(parseISO(info.endTimeIso), 'HH:mm') : '-';
+        const nama = info.borrowerName || 'Bapak/Ibu/Saudara';
+        const keperluan = info.purpose || '-';
+
+        const reminderBlock =
+            `*Ketentuan Penggunaan Ruangan:*\n` +
+            `1. Gunakan ruangan sesuai jadwal yang telah ditetapkan.\n` +
+            `2. Pastikan *AC dan lampu dimatikan* setelah kegiatan selesai.\n` +
+            `3. Kembalikan *tata letak (layout) ruangan* seperti semula apabila diubah.\n\n` +
+            `_Atas perhatian dan kerja sama Bapak/Ibu/Saudara, kami ucapkan terima kasih._\n\n` +
+            `Hormat kami,`;
+
+        if (kind === 'approved') {
+            return (
+                `Yth. *${nama}*,\n\n` +
+                `Dengan hormat, kami informasikan bahwa permohonan peminjaman ruangan Anda telah *disetujui* dengan rincian berikut:\n\n` +
+                `• *ID Peminjaman:* ${info.bookingId}\n` +
+                `• *Nama Ruangan:* ${info.roomName}\n` +
+                `• *Tanggal:* ${tanggal}\n` +
+                `• *Jam Peminjaman:* ${jamMulai} – ${jamSelesai} WIB\n` +
+                `• *Keperluan:* ${keperluan}\n\n` +
+                reminderBlock.replace(
+                    '_Atas perhatian',
+                    `_Jika ingin membatalkan peminjaman secara otomatis, silakan balas dengan mengetik:_\n\`/batal ${info.bookingId}\`\n\n_Atas perhatian`
+                )
+            );
+        }
+
+        if (kind === 'borrowed') {
+            return (
+                `Yth. *${nama}*,\n\n` +
+                `Dengan hormat, peminjaman ruangan Anda kini berstatus *sedang berlangsung (Dipinjam)* dengan rincian berikut:\n\n` +
+                `• *ID Peminjaman:* ${info.bookingId}\n` +
+                `• *Nama Ruangan:* ${info.roomName}\n` +
+                `• *Tanggal:* ${tanggal}\n` +
+                `• *Jam Peminjaman:* ${jamMulai} – ${jamSelesai} WIB\n` +
+                `• *Keperluan:* ${keperluan}\n\n` +
+                reminderBlock
+            );
+        }
+
+        return (
+            `Yth. *${nama}*,\n\n` +
+            `Dengan hormat, kami informasikan adanya *pembaruan data peminjaman ruangan* Anda dengan status terkini *${info.statusLabel || 'Diperbarui'}*:\n\n` +
+            `• *ID Peminjaman:* ${info.bookingId}\n` +
+            `• *Nama Ruangan:* ${info.roomName}\n` +
+            `• *Tanggal:* ${tanggal}\n` +
+            `• *Jam Peminjaman:* ${jamMulai} – ${jamSelesai} WIB\n` +
+            `• *Keperluan:* ${keperluan}\n` +
+            `• *Keterangan Perubahan:* ${info.editReason || '-'}\n\n` +
+            reminderBlock
+        );
+    };
+
+    const sendWaViaBot = async (phoneNumber?: string, message?: string): Promise<boolean> => {
+        if (!phoneNumber || !message) {
+            toast.error('Nomor telepon peminjam tidak tersedia');
+            return false;
+        }
+        const normalizedPhone = wasmNormalizeWaPhone(phoneNumber);
+        if (!normalizedPhone || normalizedPhone.length < 9) {
+            toast.error('Format nomor WhatsApp peminjam tidak valid');
+            return false;
+        }
+
+        try {
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+            };
+            let parsed: any = null;
+            try {
+                const cached = localStorage.getItem('faculty_user');
+                parsed = cached ? JSON.parse(cached) : null;
+            } catch {
+                parsed = null;
+            }
+            if (parsed?.id) {
+                headers['X-User-Id'] = String(parsed.id);
+                const proof = await wasmClientProof(String(parsed.id), '/api/broadcast');
+                if (proof) {
+                    headers['X-Client-Ts'] = proof.ts;
+                    headers['X-Client-Proof'] = proof.proof;
+                }
+            }
+
+            // Pilih session WAHA aktif (default 'muharom')
+            let sessionName = 'muharom';
+            try {
+                const sessRes = await fetch('/.netlify/functions/wa-proxy?path=%2Fapi%2Fwaha%2Fsessions', { headers });
+                if (sessRes.ok) {
+                    const sessions = await sessRes.json();
+                    const active = Array.isArray(sessions)
+                        ? sessions.find((s: any) => s.status === 'WORKING')
+                        : null;
+                    if (active?.name) sessionName = active.name;
+                }
+            } catch {
+                // Gunakan default session 'muharom'
+            }
+
+            const res = await fetch('/.netlify/functions/wa-proxy?path=%2Fapi%2Fbroadcast', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    session: sessionName,
+                    sender_name: parsed?.full_name || 'Admin SIMPEL',
+                    message,
+                    recipients: [{ phone: normalizedPhone, name: '', vars: {} }],
+                    min_delay_sec: 1,
+                    max_delay_sec: 2,
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || err.message || `HTTP ${res.status}`);
+            }
+
+            toast.success('Notifikasi WhatsApp otomatis terkirim melalui bot!');
+            return true;
+        } catch (err: any) {
+            toast.error(`Bot WA gagal mengirim (${err?.message || 'offline'})`);
+            return false;
+        }
+    };
+
     // ===== HANDLE STATUS CHANGE =====
     /**
      * ALUR STATUS DI BOOKING MANAGEMENT:
@@ -917,13 +1075,15 @@ const BookingManagement: React.FC = () => {
                 return !(otherEnd <= bookingStart || otherStart >= bookingEnd);
             });
 
-            // Konflik jadwal kuliah
-            const lectureConflicts = roomLectures.filter((l: any) => {
-                const ls = parseTimeToMinutes(l.start_time);
-                const le = parseTimeToMinutes(l.end_time);
-                if (ls === null || le === null) return false;
-                return hasTimeOverlap(bookingStartMinutes, bookingEndMinutes, ls, le);
-            });
+            // Konflik jadwal kuliah (lewati jika booking dibuat dari tab "Sesuai Jadwal")
+            const lectureConflicts = isScheduledBooking(booking)
+                ? []
+                : roomLectures.filter((l: any) => {
+                    const ls = parseTimeToMinutes(l.start_time);
+                    const le = parseTimeToMinutes(l.end_time);
+                    if (ls === null || le === null) return false;
+                    return hasTimeOverlap(bookingStartMinutes, bookingEndMinutes, ls, le);
+                });
 
             // Konflik ujian
             const examConflicts = allExams.filter((e: any) => {
@@ -1075,7 +1235,7 @@ const BookingManagement: React.FC = () => {
         }
     };
 
-    const handleStatusChange = async (bookingId: string, newStatus: string) => {
+    const handleStatusChange = async (bookingId: string, newStatus: string, skipWa: boolean = false) => {
         try {
             setProcessingIds(prev => new Set(prev).add(bookingId));
 
@@ -1279,46 +1439,18 @@ const BookingManagement: React.FC = () => {
             toast.success(`Status berhasil diubah ke ${newStatus}`);
             await fetchBookings();
 
-            // Open WhatsApp after successful status change (approved, borrowed)
-            // NOTE: 'rejected' is now handled separately via handleRejectWithReason with rejection reason modal
-            if (newStatus === 'approved' || newStatus === 'borrowed') {
-                setTimeout(() => {
-                    // Build academic message based on status
-                    let message = '';
-                    const roomName = booking?.room?.name || 'Ruangan';
-                    const startDate = booking?.start_time ? format(parseISO(booking.start_time), 'dd/MM/yyyy HH:mm') : '';
-                    const endDate = booking?.end_time ? format(parseISO(booking.end_time), 'HH:mm') : '';
-
-                    if (newStatus === 'approved') {
-                        message = `Yth. ${booking?.user?.full_name || 'Bapak/Ibu'},\n\n` +
-                            `Dengan hormat,\n\n` +
-                            `Kami informasikan bahwa permohonan peminjaman ruangan Anda telah kami setujui dengan rincian sebagai berikut:\n\n` +
-                            `📍 Ruangan: ${roomName}\n` +
-                            `📅 Waktu: ${startDate} - ${endDate}\n` +
-                            `📝 Keperluan: ${booking?.purpose || '-'}\n\n` +
-                            `Mohon untuk menggunakan ruangan sesuai dengan waktu yang telah ditentukan dan menjaga kebersihan serta fasilitas yang ada.\n\n` +
-                            `Terima kasih atas perhatian dan kerja samanya.\n\n` +
-                            `Hormat kami,\n` +
-                            `Tim Manajemen Fasilitas`;
-                    } else if (newStatus === 'borrowed') {
-                        message = `Yth. ${booking?.user?.full_name || 'Bapak/Ibu'},\n\n` +
-                            `Dengan hormat,\n\n` +
-                            `Peminjaman ruangan Anda telah diproses dengan rincian sebagai berikut:\n\n` +
-                            `📍 Ruangan: ${roomName}\n` +
-                            `📅 Waktu: ${startDate} - ${endDate}\n` +
-                            `📝 Keperluan: ${booking?.purpose || '-'}\n\n` +
-                            `Ruangan dan peralatan telah disiapkan. Mohon untuk:\n` +
-                            `1. Menggunakan ruangan sesuai waktu yang ditentukan\n` +
-                            `2. Menjaga kebersihan ruangan\n` +
-                            `3. Mengembalikan peralatan dalam kondisi baik\n` +
-                            `4. Melaporkan jika ada kerusakan\n\n` +
-                            `Terima kasih atas perhatian dan kerja samanya.\n\n` +
-                            `Hormat kami,\n` +
-                            `Tim Manajemen Fasilitas`;
-                    }
-
-                    openWhatsApp(booking?.user?.phone_number, message);
-                }, 500); // Small delay to ensure toast is visible first
+            // Kirim notifikasi WhatsApp otomatis melalui bot setelah status approved / borrowed
+            if (!skipWa && (newStatus === 'approved' || newStatus === 'borrowed')) {
+                const message = buildFormalBookingMessage(newStatus, {
+                    bookingId: booking.id,
+                    borrowerName: booking?.user?.full_name || booking?.user_info?.full_name || 'Bapak/Ibu/Saudara',
+                    roomName: booking?.room?.name || 'Ruangan',
+                    startTimeIso: booking?.start_time,
+                    endTimeIso: booking?.end_time,
+                    purpose: booking?.purpose || '-',
+                });
+                const targetPhone = booking?.user?.phone_number || booking?.user_info?.phone_number;
+                await sendWaViaBot(targetPhone, message);
             }
 
 
@@ -1497,6 +1629,10 @@ const BookingManagement: React.FC = () => {
 
             if (updateError) throw updateError;
 
+            const finalStatus = editFormData.status || selectedBooking.status;
+            if (finalStatus !== originalStatus) {
+                await handleStatusChange(selectedBooking.id, finalStatus, true);
+            }
 
             const successMessage = roomChanged && originalStatus === 'borrowed'
                 ? 'Booking berhasil diperbarui! Checkout otomatis dibuat untuk validasi equipment lama di Validation Queue.'
@@ -1504,7 +1640,20 @@ const BookingManagement: React.FC = () => {
 
             toast.success(successMessage);
 
+            const updatedRoomName = rooms.find(r => r.id === editFormData.room_id)?.name || selectedBooking.room?.name || 'Ruangan';
+            setPendingEditWaInfo({
+                bookingId: selectedBooking.id,
+                phoneNumber: selectedBooking.user?.phone_number || selectedBooking.user_info?.phone_number,
+                borrowerName: selectedBooking.user?.full_name || selectedBooking.user_info?.full_name || 'Bapak/Ibu/Saudara',
+                roomName: updatedRoomName,
+                startTimeIso: parseInputToISO(editFormData.start_time),
+                endTimeIso: parseInputToISO(editFormData.end_time),
+                purpose: editFormData.purpose,
+                status: finalStatus,
+            });
+            setEditReason(roomChanged ? 'Penyesuaian/pengalihan ruangan oleh pengelola.' : '');
             setShowEditModal(false);
+            setShowEditReasonModal(true);
             setSelectedBooking(null);
             await fetchBookings();
 
@@ -1594,7 +1743,8 @@ const BookingManagement: React.FC = () => {
             purpose: booking.purpose,
             start_time: formatDateTimeForInput(booking.start_time),
             end_time: formatDateTimeForInput(booking.end_time),
-            notes: booking.notes || ''
+            notes: booking.notes || '',
+            status: booking.status
         });
 
         await fetchRooms();
@@ -1647,25 +1797,27 @@ const BookingManagement: React.FC = () => {
             toast.success('Booking berhasil ditolak');
             await fetchBookings();
 
-            // Send WhatsApp with custom rejection reason
-            setTimeout(() => {
-                const roomName = bookingToReject?.room?.name || 'Ruangan';
-                const startDate = bookingToReject?.start_time ? format(parseISO(bookingToReject.start_time), 'dd/MM/yyyy HH:mm') : '';
-                const endDate = bookingToReject?.end_time ? format(parseISO(bookingToReject.end_time), 'HH:mm') : '';
+            // Kirim notifikasi penolakan otomatis melalui bot WhatsApp (tanpa buka tab)
+            const roomName = bookingToReject?.room?.name || 'Ruangan';
+            const borrowerName = bookingToReject?.user?.full_name || bookingToReject?.user_info?.full_name || 'Bapak/Ibu/Saudara';
+            const tanggal = bookingToReject?.start_time ? format(parseISO(bookingToReject.start_time), 'dd MMMM yyyy') : '-';
+            const jamMulai = bookingToReject?.start_time ? format(parseISO(bookingToReject.start_time), 'HH:mm') : '-';
+            const jamSelesai = bookingToReject?.end_time ? format(parseISO(bookingToReject.end_time), 'HH:mm') : '-';
 
-                const message = `Yth. ${bookingToReject?.user?.full_name || 'Bapak/Ibu'},\n\n` +
-                    `Dengan hormat,\n\n` +
-                    `Kami informasikan bahwa permohonan peminjaman ruangan Anda tidak dapat kami setujui dengan rincian sebagai berikut:\n\n` +
-                    `📍 Ruangan: ${roomName}\n` +
-                    `📅 Waktu: ${startDate} - ${endDate}\n` +
-                    `📝 Keperluan: ${bookingToReject?.purpose || '-'}\n\n` +
-                    `Alasan penolakan:\n${rejectReason}\n\n` +
-                    `Kami mohon maaf atas ketidaknyamanan ini. Jika ada pertanyaan lebih lanjut, silakan hubungi kami.\n\n` +
-                    `Hormat kami,\n` +
-                    `Tim Manajemen Fasilitas`;
+            const message =
+                `Yth. *${borrowerName}*,\n\n` +
+                `Dengan hormat, kami informasikan bahwa permohonan peminjaman ruangan Anda *belum dapat disetujui* dengan rincian berikut:\n\n` +
+                `• *ID Peminjaman:* ${bookingToReject.id}\n` +
+                `• *Nama Ruangan:* ${roomName}\n` +
+                `• *Tanggal:* ${tanggal}\n` +
+                `• *Jam Peminjaman:* ${jamMulai} – ${jamSelesai} WIB\n` +
+                `• *Keperluan:* ${bookingToReject?.purpose || '-'}\n` +
+                `• *Alasan Penolakan:* ${rejectReason.trim()}\n\n` +
+                `_Mohon maaf atas ketidaknyamanan ini. Silakan ajukan jadwal atau ruangan alternatif apabila diperlukan._\n\n` +
+                `Hormat kami,`;
 
-                openWhatsApp(bookingToReject?.user?.phone_number, message);
-            }, 500);
+            const targetPhone = bookingToReject?.user?.phone_number || bookingToReject?.user_info?.phone_number;
+            await sendWaViaBot(targetPhone, message);
 
         } catch (error: any) {
             toast.error(`Gagal menolak booking: ${error.message}`);
@@ -1733,9 +1885,17 @@ const BookingManagement: React.FC = () => {
         );
     };
 
+    // Cek apakah booking berasal dari tab "Sesuai Jadwal" ('course') atau "Di Luar Jadwal" ('normal')
+    const isScheduledBooking = (booking: Booking): boolean => {
+        const tab = (booking as any).user_info?.booking_tab;
+        if (tab === 'course') return true;
+        if (tab === 'normal') return false;
+        return Boolean(booking.lecture_schedule_id);
+    };
+
     // Badge: apakah booking sesuai jadwal kuliah atau tidak
     const getScheduleBadge = (booking: Booking) => {
-        if (booking.lecture_schedule_id) {
+        if (isScheduledBooking(booking)) {
             return (
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
                     <BookOpen className="h-3 w-3 mr-1" />
@@ -1746,7 +1906,7 @@ const BookingManagement: React.FC = () => {
         return (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800 border border-orange-200">
                 <Calendar className="h-3 w-3 mr-1" />
-                Diluar Jadwal
+                Di Luar Jadwal
             </span>
         );
     };
@@ -2138,7 +2298,7 @@ const BookingManagement: React.FC = () => {
                                             </div>
                                             <p className="text-sm text-gray-600">
                                                 {booking.course_name
-                                                    ? <span className={`font-medium ${booking.lecture_schedule_id ? 'text-emerald-700' : 'text-orange-700'}`}>{booking.course_name}{booking.course_code ? ` (${booking.course_code})` : ''}{booking.class_group ? ` - ${booking.class_group}` : ''}</span>
+                                                    ? <span className={`font-medium ${isScheduledBooking(booking) ? 'text-emerald-700' : 'text-orange-700'}`}>{booking.course_name}{booking.course_code ? ` (${booking.course_code})` : ''}{booking.class_group ? ` - ${booking.class_group}` : ''}</span>
                                                     : booking.purpose
                                                 }
                                             </p>
@@ -2262,12 +2422,12 @@ const BookingManagement: React.FC = () => {
 
                                 {/* ===== TIPE BOOKING: SESUAI JADWAL / DILUAR JADWAL ===== */}
                                 <div className={`rounded-lg p-4 border ${
-                                    selectedBooking.lecture_schedule_id
+                                    isScheduledBooking(selectedBooking)
                                         ? 'bg-emerald-50 border-emerald-200'
                                         : 'bg-orange-50 border-orange-200'
                                 }`}>
                                     <div className="flex items-center space-x-2 mb-3">
-                                        {selectedBooking.lecture_schedule_id ? (
+                                        {isScheduledBooking(selectedBooking) ? (
                                             <>
                                                 <div className="h-8 w-8 bg-emerald-600 rounded-lg flex items-center justify-center">
                                                     <BookOpen className="h-4 w-4 text-white" />
@@ -2283,7 +2443,7 @@ const BookingManagement: React.FC = () => {
                                                     <Calendar className="h-4 w-4 text-white" />
                                                 </div>
                                                 <div>
-                                                    <h4 className="font-semibold text-orange-900">Booking Diluar Jadwal</h4>
+                                                    <h4 className="font-semibold text-orange-900">Booking Di Luar Jadwal</h4>
                                                     <p className="text-xs text-orange-700">Peminjaman mandiri di luar jadwal perkuliahan</p>
                                                 </div>
                                             </>
@@ -2294,33 +2454,33 @@ const BookingManagement: React.FC = () => {
                                         <div className="grid grid-cols-2 gap-3 text-sm">
                                             {selectedBooking.course_name && (
                                                 <div>
-                                                    <p className={`text-xs font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-600' : 'text-orange-600'}`}>Mata Kuliah</p>
-                                                    <p className={`font-semibold ${selectedBooking.lecture_schedule_id ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.course_name}</p>
+                                                    <p className={`text-xs font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-600' : 'text-orange-600'}`}>Mata Kuliah</p>
+                                                    <p className={`font-semibold ${isScheduledBooking(selectedBooking) ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.course_name}</p>
                                                 </div>
                                             )}
                                             {selectedBooking.course_code && (
                                                 <div>
-                                                    <p className={`text-xs font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-600' : 'text-orange-600'}`}>Kode MK</p>
-                                                    <p className={`font-semibold ${selectedBooking.lecture_schedule_id ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.course_code}</p>
+                                                    <p className={`text-xs font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-600' : 'text-orange-600'}`}>Kode MK</p>
+                                                    <p className={`font-semibold ${isScheduledBooking(selectedBooking) ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.course_code}</p>
                                                 </div>
                                             )}
                                             {selectedBooking.class_group && (
                                                 <div>
-                                                    <p className={`text-xs font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-600' : 'text-orange-600'}`}>Kelas</p>
-                                                    <p className={`font-semibold ${selectedBooking.lecture_schedule_id ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.class_group}</p>
+                                                    <p className={`text-xs font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-600' : 'text-orange-600'}`}>Kelas</p>
+                                                    <p className={`font-semibold ${isScheduledBooking(selectedBooking) ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.class_group}</p>
                                                 </div>
                                             )}
                                             {selectedBooking.lecturer_name && (
                                                 <div>
-                                                    <p className={`text-xs font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-600' : 'text-orange-600'}`}>Dosen</p>
-                                                    <p className={`font-semibold ${selectedBooking.lecture_schedule_id ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.lecturer_name}</p>
+                                                    <p className={`text-xs font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-600' : 'text-orange-600'}`}>Dosen</p>
+                                                    <p className={`font-semibold ${isScheduledBooking(selectedBooking) ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.lecturer_name}</p>
                                                 </div>
                                             )}
                                         </div>
                                     ) : (
                                         <div className="text-sm">
-                                            <p className={`text-xs font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-600' : 'text-orange-600'}`}>Tujuan</p>
-                                            <p className={`font-medium ${selectedBooking.lecture_schedule_id ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.purpose}</p>
+                                            <p className={`text-xs font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-600' : 'text-orange-600'}`}>Tujuan</p>
+                                            <p className={`font-medium ${isScheduledBooking(selectedBooking) ? 'text-emerald-900' : 'text-orange-900'}`}>{selectedBooking.purpose}</p>
                                         </div>
                                     )}
                                 </div>
@@ -2614,6 +2774,23 @@ const BookingManagement: React.FC = () => {
                                 {/* Notes */}
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Status Peminjaman
+                                    </label>
+                                    <select
+                                        value={editFormData.status}
+                                        onChange={(e) => setEditFormData(prev => ({ ...prev, status: e.target.value as Booking['status'] }))}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                                    >
+                                        <option value="pending">Pending (Menunggu)</option>
+                                        <option value="approved">Approved (Disetujui)</option>
+                                        <option value="borrowed">Borrowed (Dipinjam)</option>
+                                        <option value="completed">Completed (Selesai)</option>
+                                        <option value="cancelled">Cancelled (Dibatalkan)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Catatan
                                     </label>
                                     <textarea
@@ -2762,6 +2939,87 @@ const BookingManagement: React.FC = () => {
                                     <Save className="h-4 w-4" />
                                 )}
                                 <span>Simpan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ===== EDIT REASON & AUTO WA MODAL ===== */}
+            {showEditReasonModal && pendingEditWaInfo && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+                        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-5 text-white">
+                            <h3 className="text-lg font-bold">Keterangan Perubahan Booking</h3>
+                            <p className="text-xs opacity-90 mt-1">
+                                Masukkan alasan perubahan sebelum notifikasi dikirim otomatis ke WhatsApp peminjam.
+                            </p>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800 space-y-1">
+                                <div><strong>Peminjam:</strong> {pendingEditWaInfo.borrowerName}</div>
+                                <div><strong>Ruangan:</strong> {pendingEditWaInfo.roomName}</div>
+                                <div><strong>Status:</strong> {pendingEditWaInfo.status.toUpperCase()}</div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Alasan / Keterangan Perubahan <span className="text-red-500">*</span>
+                                </label>
+                                <textarea
+                                    value={editReason}
+                                    onChange={(e) => setEditReason(e.target.value)}
+                                    rows={4}
+                                    placeholder="Contoh: Ruangan dipindahkan ke Lab 2 karena ruangan sebelumnya sedang digunakan untuk ujian."
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                            </div>
+                        </div>
+                        <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowEditReasonModal(false);
+                                    setPendingEditWaInfo(null);
+                                    setEditReason('');
+                                }}
+                                className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100"
+                            >
+                                Lewati Kirim WA
+                            </button>
+                            <button
+                                type="button"
+                                disabled={sendingEditWa || !editReason.trim()}
+                                onClick={async () => {
+                                    if (!pendingEditWaInfo) return;
+                                    setSendingEditWa(true);
+                                    const statusMap: Record<string, string> = {
+                                        pending: 'Menunggu Persetujuan',
+                                        approved: 'Disetujui (Approved)',
+                                        borrowed: 'Sedang Berlangsung (Dipinjam)',
+                                        completed: 'Selesai',
+                                        cancelled: 'Dibatalkan',
+                                        rejected: 'Ditolak',
+                                    };
+                                    const msg = buildFormalBookingMessage('edited', {
+                                        bookingId: pendingEditWaInfo.bookingId,
+                                        borrowerName: pendingEditWaInfo.borrowerName,
+                                        roomName: pendingEditWaInfo.roomName,
+                                        startTimeIso: pendingEditWaInfo.startTimeIso,
+                                        endTimeIso: pendingEditWaInfo.endTimeIso,
+                                        purpose: pendingEditWaInfo.purpose,
+                                        statusLabel: statusMap[pendingEditWaInfo.status] || pendingEditWaInfo.status,
+                                        editReason: editReason.trim(),
+                                    });
+                                    await sendWaViaBot(pendingEditWaInfo.phoneNumber, msg);
+                                    setSendingEditWa(false);
+                                    setShowEditReasonModal(false);
+                                    setPendingEditWaInfo(null);
+                                    setEditReason('');
+                                }}
+                                className="px-5 py-2 text-sm bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {sendingEditWa && <RefreshCw className="h-4 w-4 animate-spin" />}
+                                <span>OK, Kirim Pesan</span>
                             </button>
                         </div>
                     </div>
