@@ -78,17 +78,14 @@ const PHONE_COLUMN_CANDIDATES = [
   'no',
 ];
 
+import { wasmNormalizeWaPhone, wasmIsValidWaPhone, wasmClientProof } from '../lib/wasm';
+
 function normalizePhoneDisplay(raw: string): string {
-  const digits = String(raw || '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('0')) return '62' + digits.slice(1);
-  if (digits.startsWith('8')) return '62' + digits;
-  return digits;
+  return wasmNormalizeWaPhone(raw);
 }
 
 function isValidPhone(raw: string): boolean {
-  const normalized = normalizePhoneDisplay(raw);
-  return normalized.length >= 9 && normalized.length <= 16;
+  return wasmIsValidWaPhone(raw);
 }
 
 function sanitizeSessionName(raw?: string): string {
@@ -112,6 +109,13 @@ async function waFetch<T = any>(path: string, options: RequestInit = {}): Promis
       }
     } catch {
       // Ignore malformed localStorage cache
+    }
+  }
+  if (headers['X-User-Id']) {
+    const proof = await wasmClientProof(headers['X-User-Id'], path);
+    if (proof) {
+      headers['X-Client-Ts'] = proof.ts;
+      headers['X-Client-Proof'] = proof.proof;
     }
   }
   if (options.body && !headers['Content-Type']) {
