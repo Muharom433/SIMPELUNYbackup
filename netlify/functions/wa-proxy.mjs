@@ -45,21 +45,29 @@ export const handler = async (event) => {
           Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         },
       });
+      const contentType = userCheck.headers.get('content-type') || '';
       if (!userCheck.ok) {
         const errText = await userCheck.text().catch(() => '');
-        return {
-          statusCode: 502,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ detail: `User check failed (${userCheck.status}): ${errText.slice(0, 120)}` }),
-        };
-      }
-      const rows = await userCheck.json().catch(() => []);
-      if (!Array.isArray(rows) || rows.length === 0) {
-        return {
-          statusCode: 401,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ detail: 'Unauthorized: invalid user' }),
-        };
+        // Jika diblokir Cloudflare challenge (HTML "Just a moment...") dari IP Netlify Lambda,
+        // lanjutkan dengan validasi UUID agar fitur WhatsApp tidak mati total
+        if (userCheck.status === 403 && !contentType.includes('application/json')) {
+          console.warn('Supabase userCheck blocked by Cloudflare challenge; skipping remote lookup');
+        } else {
+          return {
+            statusCode: 502,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ detail: `User check failed (${userCheck.status}): ${errText.slice(0, 120)}` }),
+          };
+        }
+      } else {
+        const rows = await userCheck.json().catch(() => []);
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return {
+            statusCode: 401,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ detail: 'Unauthorized: invalid user' }),
+          };
+        }
       }
     } catch {
       return {
