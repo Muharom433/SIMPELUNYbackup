@@ -235,6 +235,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
                 { icon: BarChart3, label: getText('About SIMPEL', 'Tutor SIMPEL'), path: '/' },
                 { icon: Calendar, label: getText('Booking Management', 'Manajemen Pemesanan'), path: '/bookings', badge: pendingBookingsCount > 0 ? pendingBookingsCount : null },
                 { icon: ClipboardCheck, label: getText('Validation Queue', 'Antrian Validasi'), path: '/validation', badge: pendingCheckoutsCount > 0 ? pendingCheckoutsCount : null },
+                { icon: Camera, label: getText('Attendance Verification', 'Validasi Presensi'), path: '/attendance-verification' },
                 {
                     kind: 'group',
                     id: 'tool_inventory',
@@ -266,7 +267,6 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isOpen, onClose }) => {
                         { icon: MessageSquare, label: getText('WhatsApp Broadcast', 'Broadcast WhatsApp'), path: '/wa-broadcast' },
                         { icon: AlertTriangle, label: getText('Reports', 'Laporan'), path: '/reports', badge: newReportsCount > 0 ? newReportsCount : null },
                         { icon: FileText, label: getText('Form Builder', 'Pembuat Formulir'), path: '/forms' },
-                        { icon: Camera, label: getText('Attendance Verification', 'Validasi Presensi'), path: '/attendance-verification' },
                     ],
                 },
                 {

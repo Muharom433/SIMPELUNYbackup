@@ -87,7 +87,7 @@ interface AttendanceStats {
     pending: number;
     rejected: number;
     byPurpose: { name: string; value: number; color: string }[];
-    byStudyProgram: { name: string; count: number; lecturers: { name: string; count: number }[] }[];
+    byStudyProgram: { name: string; count: number; totalLecturers: number; avgPerDay: number; intensityPct: number; daysInRange: number; lecturers: { name: string; count: number }[] }[];
     byLecturer: { name: string; count: number }[];
 }
 
@@ -796,18 +796,18 @@ const FinanceAttendance: React.FC = () => {
         if (attendanceRecords.length > 0) {
             calculateStats();
         }
-    }, [attendanceRecords]);
+    }, [attendanceRecords, allLecturers, studyPrograms, dateRange]);
 
     const fetchStudyPrograms = async () => {
         // Cek cache dulu (TTL 10 menit) — list prodi jarang berubah
-        const cached = appCache.get<StudyProgram[]>('study_programs');
+        const cached = appCache.get<StudyProgram[]>('study_programs_visible');
         if (cached) { setStudyPrograms(cached); return; }
         try {
             const { data, error } = await withRetry(() =>
-                supabase.from('study_programs').select('id, name, code').order('name')
+                supabase.from('study_programs').select('id, name, code, status').neq('status', 'hide').order('name')
             );
             if (error) throw error;
-            appCache.set('study_programs', data || [], 10 * 60 * 1000); // cache 10 menit
+            appCache.set('study_programs_visible', data || [], 10 * 60 * 1000); // cache 10 menit
             setStudyPrograms(data || []);
         } catch (error) {
         }
@@ -1323,15 +1323,25 @@ const FinanceAttendance: React.FC = () => {
             color: name === 'mengajar' ? '#3B82F6' : name === 'sidang' ? '#10B981' : '#F59E0B'
         }));
 
-        // By study program with per-lecturer breakdown
+        // By study program with per-lecturer breakdown & fair intensity normalization
         // Non-homebase lecturers are grouped separately as "Dosen Non Homebase"
-        const spData: Record<string, { count: number; lecturers: Record<string, number>; isNonHomebase?: boolean }> = {};
+        const startDt = new Date(dateRange.start);
+        const endDt = new Date(dateRange.end);
+        const daysInRange = (!isNaN(startDt.getTime()) && !isNaN(endDt.getTime()))
+            ? Math.max(1, Math.round((endDt.getTime() - startDt.getTime()) / (1000 * 60 * 60 * 24)) + 1)
+            : 30;
+
+        const spData: Record<string, { count: number; spId: string | null; lecturers: Record<string, number>; isNonHomebase?: boolean }> = {};
+        if (studyProgramFilter === 'all') {
+            studyPrograms.forEach(sp => {
+                spData[sp.name] = { count: 0, spId: sp.id, lecturers: {} };
+            });
+        }
         validRecords.forEach(r => {
-            // Check if lecturer is non-homebase
             if (r.is_homebase === false) {
                 const key = '🏠 Dosen Non Homebase';
                 if (!spData[key]) {
-                    spData[key] = { count: 0, lecturers: {}, isNonHomebase: true };
+                    spData[key] = { count: 0, spId: null, lecturers: {}, isNonHomebase: true };
                 }
                 spData[key].count += 1;
                 const lecturerName = r.lecturer_name || 'Tidak Diketahui';
@@ -1339,7 +1349,10 @@ const FinanceAttendance: React.FC = () => {
             } else {
                 const spName = r.study_program?.name || 'Tidak Diketahui';
                 if (!spData[spName]) {
-                    spData[spName] = { count: 0, lecturers: {} };
+                    spData[spName] = { count: 0, spId: r.study_program_id || null, lecturers: {} };
+                }
+                if (!spData[spName].spId && r.study_program_id) {
+                    spData[spName].spId = r.study_program_id;
                 }
                 spData[spName].count += 1;
                 const lecturerName = r.lecturer_name || 'Tidak Diketahui';
@@ -1348,14 +1361,38 @@ const FinanceAttendance: React.FC = () => {
         });
 
         const byStudyProgram = Object.entries(spData)
-            .map(([name, data]) => ({
-                name,
-                count: data.count,
-                lecturers: Object.entries(data.lecturers)
-                    .map(([lecName, lecCount]) => ({ name: lecName, count: lecCount }))
-                    .sort((a, b) => b.count - a.count)
-            }))
-            .sort((a, b) => b.count - a.count);
+            .map(([name, data]) => {
+                const activeLecturersCount = Object.keys(data.lecturers).length;
+                let totalLecturers = activeLecturersCount;
+                if (data.isNonHomebase) {
+                    const nhbCount = allLecturers.filter(l => l.is_homebase === false).length;
+                    if (nhbCount > 0) totalLecturers = nhbCount;
+                } else {
+                    const matchedSp = data.spId
+                        ? data.spId
+                        : studyPrograms.find(sp => sp.name === name)?.id || null;
+                    if (matchedSp) {
+                        const prodiCount = allLecturers.filter(l => l.is_homebase !== false && l.study_program_id === matchedSp).length;
+                        if (prodiCount > 0) totalLecturers = prodiCount;
+                    }
+                }
+                const avgPerDay = Number((data.count / daysInRange).toFixed(2));
+                const intensityPct = totalLecturers > 0
+                    ? Number((((data.count / daysInRange) / totalLecturers) * 100).toFixed(1))
+                    : 0;
+                return {
+                    name,
+                    count: data.count,
+                    totalLecturers,
+                    avgPerDay,
+                    intensityPct,
+                    daysInRange,
+                    lecturers: Object.entries(data.lecturers)
+                        .map(([lecName, lecCount]) => ({ name: lecName, count: lecCount }))
+                        .sort((a, b) => b.count - a.count)
+                };
+            })
+            .sort((a, b) => b.intensityPct - a.intensityPct || b.count - a.count);
 
         // By lecturer (top 10)
         const lecturerCounts: Record<string, number> = {};
@@ -3566,18 +3603,36 @@ const FinanceAttendance: React.FC = () => {
 
                     {/* Study Program Chart */}
                     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                            <Building className="w-5 h-5 text-blue-600" />
-                            {getText('Attendance by Study Program', 'Kehadiran Berdasarkan Program Studi')}
-                        </h3>
-                        <div className="h-64">
+                        <div className="mb-4">
+                            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <Building className="w-5 h-5 text-blue-600" />
+                                {getText('Attendance Intensity by Study Program', 'Intensitas Kehadiran per Program Studi')}
+                            </h3>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                {getText('Normalized by daily attendance vs total lecturers in each program', 'Rasio rata-rata presensi/hari dibanding jumlah dosen prodi (%)')}
+                            </p>
+                        </div>
+                        <div style={{ height: Math.max(256, stats.byStudyProgram.length * 40) }}>
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={stats.byStudyProgram.slice(0, 6)} layout="vertical">
+                                <BarChart data={stats.byStudyProgram} layout="vertical">
                                     <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis type="number" />
+                                    <XAxis type="number" unit="%" />
                                     <YAxis dataKey="name" type="category" width={120} tick={{ fontSize: 11 }} />
-                                    <Tooltip />
-                                    <Bar dataKey="count" fill="#3B82F6" radius={[0, 4, 4, 0]} />
+                                    <Tooltip
+                                        content={({ active, payload }) => {
+                                            if (!active || !payload?.length) return null;
+                                            const item = payload[0].payload;
+                                            return (
+                                                <div className="bg-white border border-gray-200 rounded-lg shadow-md p-3 text-xs space-y-1">
+                                                    <div className="font-semibold text-gray-900">{item.name}</div>
+                                                    <div className="text-blue-600 font-bold">Intensitas: {item.intensityPct}% / hari</div>
+                                                    <div className="text-gray-600">Rata-rata: {item.avgPerDay} presensi/hari ÷ {item.totalLecturers} dosen</div>
+                                                    <div className="text-gray-500">Total: {item.count} presensi ({item.daysInRange} hari)</div>
+                                                </div>
+                                            );
+                                        }}
+                                    />
+                                    <Bar dataKey="intensityPct" fill="#3B82F6" radius={[0, 4, 4, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
@@ -3790,19 +3845,21 @@ const FinanceAttendance: React.FC = () => {
                                                 </div>
                                                 <div className="text-left">
                                                     <div className="font-semibold text-gray-900">{sp.name}</div>
-                                                    <div className="text-sm text-gray-500">{sp.lecturers.length} dosen</div>
+                                                    <div className="text-sm text-gray-500">
+                                                        {sp.lecturers.length}/{sp.totalLecturers} dosen hadir · {sp.avgPerDay} presensi/hari
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-4">
                                                 <div className="text-right">
-                                                    <div className={`text-lg font-bold ${sp.name.includes('Non Homebase') ? 'text-orange-600' : 'text-blue-600'}`}>{sp.count}</div>
-                                                    <div className="text-xs text-gray-500">kehadiran</div>
+                                                    <div className={`text-lg font-bold ${sp.name.includes('Non Homebase') ? 'text-orange-600' : 'text-blue-600'}`}>{sp.intensityPct}%</div>
+                                                    <div className="text-xs text-gray-500">{sp.count} kehadiran</div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-24 bg-gray-200 rounded-full h-2">
                                                         <div
                                                             className={`h-2 rounded-full ${sp.name.includes('Non Homebase') ? 'bg-orange-500' : 'bg-blue-600'}`}
-                                                            style={{ width: `${(sp.count / stats.total) * 100}%` }}
+                                                            style={{ width: `${Math.min(100, sp.intensityPct)}%` }}
                                                         />
                                                     </div>
                                                     <span className="text-sm text-gray-600 w-12">{((sp.count / stats.total) * 100).toFixed(1)}%</span>
