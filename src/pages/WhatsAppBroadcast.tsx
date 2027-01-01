@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuthContext } from '../contexts/AuthContext';
 
-const WA_PROXY_BASE = import.meta.env.DEV ? '/api/wa-proxy' : '/.netlify/functions/wa-proxy';
+import { waFetch } from '../lib/waQueue';
 
 interface WahaSessionInfo {
   name: string;
@@ -78,7 +78,7 @@ const PHONE_COLUMN_CANDIDATES = [
   'no',
 ];
 
-import { wasmNormalizeWaPhone, wasmIsValidWaPhone, wasmClientProof } from '../lib/wasm';
+import { wasmNormalizeWaPhone, wasmIsValidWaPhone } from '../lib/wasm';
 
 function normalizePhoneDisplay(raw: string): string {
   return wasmNormalizeWaPhone(raw);
@@ -94,40 +94,6 @@ function sanitizeSessionName(raw?: string): string {
     .replace(/[^a-z0-9_-]/g, '')
     .slice(0, 24);
   return cleaned || 'default';
-}
-
-async function waFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    ...(options.headers as Record<string, string>),
-  };
-  if (!headers['X-User-Id']) {
-    try {
-      const cached = localStorage.getItem('faculty_user');
-      const parsed = cached ? JSON.parse(cached) : null;
-      if (parsed?.id) {
-        headers['X-User-Id'] = String(parsed.id);
-      }
-    } catch {
-      // Ignore malformed localStorage cache
-    }
-  }
-  if (headers['X-User-Id']) {
-    const proof = await wasmClientProof(headers['X-User-Id'], path);
-    if (proof) {
-      headers['X-Client-Ts'] = proof.ts;
-      headers['X-Client-Proof'] = proof.proof;
-    }
-  }
-  if (options.body && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json';
-  }
-  const url = `${WA_PROXY_BASE}?path=${encodeURIComponent(path)}`;
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.detail || data.message || `HTTP ${res.status}`);
-  }
-  return data as T;
 }
 
 const SYSTEM_CREDIT = '_Pesan ini dikirim melalui sistem_';

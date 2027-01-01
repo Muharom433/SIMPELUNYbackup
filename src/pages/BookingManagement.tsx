@@ -9,7 +9,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { format, parseISO, isValid } from 'date-fns';
 import toast from 'react-hot-toast';
-import { wasmNormalizeWaPhone, wasmClientProof } from '../lib/wasm';
+import { wasmNormalizeWaPhone } from '../lib/wasm';
+import { waFetch, getActiveWaSession } from '../lib/waQueue';
 import Pagination from '../components/UI/Pagination';
 
 // ==================== HELPER COMPONENTS ====================
@@ -967,9 +968,6 @@ const BookingManagement: React.FC = () => {
         }
 
         try {
-            const headers: Record<string, string> = {
-                'Content-Type': 'application/json',
-            };
             let parsed: any = null;
             try {
                 const cached = localStorage.getItem('faculty_user');
@@ -977,33 +975,12 @@ const BookingManagement: React.FC = () => {
             } catch {
                 parsed = null;
             }
-            if (parsed?.id) {
-                headers['X-User-Id'] = String(parsed.id);
-                const proof = await wasmClientProof(String(parsed.id), '/api/broadcast');
-                if (proof) {
-                    headers['X-Client-Ts'] = proof.ts;
-                    headers['X-Client-Proof'] = proof.proof;
-                }
-            }
 
-            // Pilih session WAHA aktif (default 'muharom')
-            let sessionName = 'muharom';
-            try {
-                const sessRes = await fetch('/.netlify/functions/wa-proxy?path=%2Fapi%2Fwaha%2Fsessions', { headers });
-                if (sessRes.ok) {
-                    const sessions = await sessRes.json();
-                    const active = Array.isArray(sessions)
-                        ? sessions.find((s: any) => s.status === 'WORKING')
-                        : null;
-                    if (active?.name) sessionName = active.name;
-                }
-            } catch {
-                // Gunakan default session 'muharom'
-            }
+            // Pilih session WAHA aktif (cached 30 detik agar hemat RAM)
+            const sessionName = await getActiveWaSession('muharom');
 
-            const res = await fetch('/.netlify/functions/wa-proxy?path=%2Fapi%2Fbroadcast', {
+            await waFetch('/api/broadcast', {
                 method: 'POST',
-                headers,
                 body: JSON.stringify({
                     session: sessionName,
                     sender_name: parsed?.full_name || 'Admin SIMPEL',
@@ -1013,11 +990,6 @@ const BookingManagement: React.FC = () => {
                     max_delay_sec: 2,
                 }),
             });
-
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw new Error(err.detail || err.message || `HTTP ${res.status}`);
-            }
 
             toast.success('Notifikasi WhatsApp otomatis terkirim melalui bot!');
             return true;
