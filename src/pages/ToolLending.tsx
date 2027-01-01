@@ -598,8 +598,7 @@ const ToolLending: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('all');
 
-    // Tab: 'general' = equipment tanpa dept (umum), 'lab' = equipment dengan dept (sesuai user)
-    const [equipmentTab, setEquipmentTab] = useState<'general' | 'lab'>('general');
+    // Unified equipment list (general + selected study program)
 
     const [submitting, setSubmitting] = useState(false);
 
@@ -663,12 +662,6 @@ const ToolLending: React.FC = () => {
         returnDate: string;
     } | null>(null);
 
-    // Computed: Form is ready when profile fields and return date are filled
-    const isFormReady = (
-        (identityVerified || (identityNumber.length > 0 && fullName.length > 0 && phoneNumber.length > 0 && selectedStudyProgramId.length > 0)) &&
-        returnDate.length > 0
-    );
-
     // Refs
     const identityInputRef = useRef<HTMLInputElement | null>(null);
     const fullNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -721,7 +714,7 @@ const ToolLending: React.FC = () => {
                     )
                 `)
                 .or(`identity_number.ilike.%${value}%,full_name.ilike.%${value}%`)
-                .limit(10);
+                .limit(50);
 
             if (error) throw error;
 
@@ -749,7 +742,24 @@ const ToolLending: React.FC = () => {
                 study_program_name: user.study_program ? `${user.study_program.name} (${user.study_program.code})` : ""
             }));
 
-            setIdentitySuggestions(mappedUsers);
+            const filteredUsers = (selectedStudyProgramId
+                ? mappedUsers.filter(
+                    (u: IdentitySuggestion) => !u.study_program_id || u.study_program_id === selectedStudyProgramId
+                )
+                : mappedUsers
+            ).slice(0, 10);
+
+            if (filteredUsers.length === 0) {
+                setIdentitySuggestions([]);
+                setShowIdentityDropdown(false);
+                setIsManualEntry(true);
+
+                if (fullNameInputRef.current) fullNameInputRef.current.disabled = false;
+                if (phoneInputRef.current) phoneInputRef.current.disabled = false;
+                return;
+            }
+
+            setIdentitySuggestions(filteredUsers);
             setShowIdentityDropdown(true);
             setIsManualEntry(false);
 
@@ -768,8 +778,10 @@ const ToolLending: React.FC = () => {
         setUserDepartmentName(user.department_name || '');
         setUserId(user.id);
 
-        setSelectedStudyProgramId(user.study_program_id || '');
-        setStudyProgramSearchTerm(user.study_program_name || '');
+        if (!selectedStudyProgramId && user.study_program_id) {
+            setSelectedStudyProgramId(user.study_program_id);
+            setStudyProgramSearchTerm(user.study_program_name || '');
+        }
 
         if (identityInputRef.current) identityInputRef.current.value = user.identity_number;
         if (fullNameInputRef.current) {
@@ -801,8 +813,6 @@ const ToolLending: React.FC = () => {
             setUserDepartmentName('');
 
             setUserId(null);
-            setSelectedStudyProgramId('');
-            setStudyProgramSearchTerm('');
 
             if (fullNameInputRef.current) {
                 fullNameInputRef.current.value = "";
@@ -852,57 +862,41 @@ const ToolLending: React.FC = () => {
 
     // ==================== EQUIPMENT FILTERING ====================
 
-    // Apply filters based on tab:
-    // Tab General: equipment with room.dept IS NULL (umum)
-    // Tab Lab: equipment filtered by user's dept/sp
+    // Unified equipment filter:
+    // Show general equipment (room.department_id IS NULL) + equipment for the selected study program.
+    // Equipment belonging to other study programs is hidden.
     useEffect(() => {
+        if (!selectedStudyProgramId) {
+            setFilteredEquipment([]);
+            return;
+        }
+
         let filtered = [...(allEquipment as EquipmentWithDetails[])];
 
         // Get user's department from selected study program
         const selectedProgram = studyPrograms.find(p => p.id === selectedStudyProgramId);
         const userDeptId = selectedProgram?.department_id || selectedProgram?.department?.id || null;
 
-        // FILTER BY TAB
-        if (equipmentTab === 'general') {
-            // TAB UMUM: Equipment where room has NO department (general/shared)
-            filtered = filtered.filter(eq => {
-                const room = eq.rooms;
-                // No room or room without dept = general equipment
-                return !room?.department_id;
-            });
-        } else {
-            // TAB LAB: Equipment filtered by user's dept/sp
-            if (selectedStudyProgramId && userDeptId) {
-                filtered = filtered.filter(eq => {
-                    const room = eq.rooms;
-                    if (!room) return false;
+        filtered = filtered.filter(eq => {
+            const room = eq.rooms;
 
-                    const roomDeptId = room.department_id;
-                    const roomProdiIds: string[] = (room as any).study_program_ids || [];
-
-                    // Check if room has specific study_program_ids restrictions
-                    const hasProdiRestrictions = roomProdiIds.length > 0;
-
-                    if (hasProdiRestrictions) {
-                        // Room has specific study program restrictions
-                        // User's study program MUST be in the array to access this equipment
-                        return roomProdiIds.includes(selectedStudyProgramId);
-                    } else {
-                        // Room has no study program restrictions (study_program_ids is empty)
-                        // Allow if department matches
-                        if (roomDeptId && roomDeptId === userDeptId) {
-                            return true;
-                        }
-                    }
-
-                    // Otherwise -> HIDE
-                    return false;
-                });
-            } else {
-                // No study program selected - show nothing in lab tab
-                filtered = [];
+            // 1. General equipment (no room or room without department) -> always visible
+            if (!room?.department_id) {
+                return true;
             }
-        }
+
+            // 2. Study-program / department equipment -> only show if it matches selected prodi
+            const roomProdiIds: string[] = (room as any).study_program_ids || [];
+            if (roomProdiIds.length > 0) {
+                return roomProdiIds.includes(selectedStudyProgramId);
+            }
+
+            if (userDeptId && room.department_id === userDeptId) {
+                return true;
+            }
+
+            return false;
+        });
 
         // Then apply search
         if (searchTerm) {
@@ -927,7 +921,7 @@ const ToolLending: React.FC = () => {
         }
 
         setFilteredEquipment(filtered);
-    }, [allEquipment, searchTerm, categoryFilter, selectedStudyProgramId, studyPrograms, equipmentTab, searchParams]);
+    }, [allEquipment, searchTerm, categoryFilter, selectedStudyProgramId, studyPrograms, searchParams]);
 
     const categories = [...new Set((allEquipment as EquipmentWithDetails[]).map(eq => eq.category).filter(Boolean))];
 
@@ -1477,115 +1471,108 @@ const ToolLending: React.FC = () => {
                     <form onSubmit={(e) => { e.preventDefault(); throttledSubmit(() => handleSubmitRequest(e)); }}>
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-                            {/* Equipment Selection - visually on RIGHT */}
-                            <div className="lg:col-span-2 relative z-10 order-2">
-                                <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 space-y-6">
+                            {/* Step 1 & 2: Study Program Filter + Unified Equipment Selection (LEFT) */}
+                            <div className="lg:col-span-2 relative z-10 order-1 space-y-6">
+                                {/* Step 1: Select Study Program First */}
+                                <div className="relative z-30 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-[#DAA06D]/30 p-6">
+                                    <div className="flex items-center space-x-3 mb-4">
+                                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#8C5830] text-white text-sm font-bold">1</span>
+                                        <h2 className="text-xl font-bold text-gray-800">{getText('Select Study Program', 'Pilih Program Studi')} *</h2>
+                                    </div>
+                                    <div className="relative">
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                value={studyProgramSearchTerm}
+                                                onChange={(e) => {
+                                                    setStudyProgramSearchTerm(e.target.value);
+                                                    setShowStudyProgramDropdown(true);
+                                                    if (!e.target.value.trim()) {
+                                                        setSelectedStudyProgramId('');
+                                                    }
+                                                }}
+                                                onFocus={() => setShowStudyProgramDropdown(true)}
+                                                placeholder={getText("Search or select your Study Program first...", "Cari atau pilih Program Studi Anda terlebih dahulu...")}
+                                                className="w-full px-4 py-2.5 pr-16 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-[#B47A4B]/50 focus:border-[#8C5830]"
+                                            />
+                                            {selectedStudyProgramId && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedStudyProgramId('');
+                                                        setStudyProgramSearchTerm('');
+                                                    }}
+                                                    className="absolute right-9 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                                                    title={getText('Clear', 'Hapus')}
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </button>
+                                            )}
+                                            <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                                        </div>
 
-                                    {/* Equipment Section Header */}
-                                    <div className="flex items-center space-x-3">
-                                        <Package className="h-6 w-6 text-blue-600" />
-                                        <h2 className="text-xl font-bold text-gray-800">{getText('Select Equipment', 'Pilih Peralatan')}</h2>
-                                        {identityVerified && userDepartmentName && (
-                                            <span className="bg-blue-100 text-blue-800 text-sm px-3 py-1 rounded-full font-medium">
-                                                {userDepartmentName}
+                                        {showStudyProgramDropdown && (
+                                            <div
+                                                className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto"
+                                                onMouseLeave={() => setShowStudyProgramDropdown(false)}
+                                            >
+                                                {filteredStudyPrograms.length > 0 ? (
+                                                    filteredStudyPrograms.map((program) => (
+                                                        <div
+                                                            key={program.id}
+                                                            onClick={() => {
+                                                                setStudyProgramSearchTerm(`${program.name} (${program.code})`);
+                                                                setSelectedStudyProgramId(program.id);
+                                                                setShowStudyProgramDropdown(false);
+                                                            }}
+                                                            className={`px-4 py-3 hover:bg-[#FAF3EA] cursor-pointer border-b border-gray-100 last:border-b-0 ${selectedStudyProgramId === program.id ? 'bg-[#FAF3EA]' : ''}`}
+                                                        >
+                                                            <div className="font-medium text-gray-900">{program.name}</div>
+                                                            <div className="text-sm text-gray-600">{program.department?.name}</div>
+                                                        </div>
+                                                    ))
+                                                ) : (
+                                                    <div className="p-3 text-center text-gray-500 text-sm">
+                                                        {getText('No study programs found', 'Tidak ada program studi ditemukan')}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Step 2: Unified Equipment Selection */}
+                                <div className="relative z-10 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-[#DAA06D]/30 p-6 space-y-6">
+                                    <div className="flex items-center justify-between flex-wrap gap-2">
+                                        <div className="flex items-center space-x-3">
+                                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#8C5830] text-white text-sm font-bold">2</span>
+                                            <Package className="h-6 w-6 text-[#8C5830]" />
+                                            <h2 className="text-xl font-bold text-gray-800">{getText('Select Equipment', 'Pilih Peralatan')}</h2>
+                                        </div>
+                                        {selectedStudyProgramId && (
+                                            <span className="bg-[#FAF3EA] text-[#6B3F1D] border border-[#DAA06D]/40 text-xs sm:text-sm px-3 py-1 rounded-full font-medium">
+                                                {getText('General + Your Study Program', 'Barang Umum + Prodi Terpilih')}
                                             </span>
                                         )}
                                     </div>
 
-                                    {/* Conditional: Show form requirement or equipment list */}
-                                    {!isFormReady ? (
-                                        <div className="text-center py-16">
-                                            <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-r from-amber-100 to-yellow-100 rounded-full mb-6">
-                                                <AlertTriangle className="h-10 w-10 text-amber-600" />
+                                    {!selectedStudyProgramId ? (
+                                        <div className="text-center py-14">
+                                            <div className="inline-flex items-center justify-center w-16 h-16 bg-[#FAF3EA] border border-[#DAA06D]/40 rounded-full mb-4">
+                                                <Building className="h-8 w-8 text-[#8C5830]" />
                                             </div>
-                                            <h3 className="text-xl font-bold text-gray-800 mb-2">
-                                                {getText('Complete Your Information First', 'Lengkapi Informasi Anda Terlebih Dahulu')}
+                                            <h3 className="text-lg font-bold text-gray-800 mb-2">
+                                                {getText('Select Study Program First', 'Pilih Program Studi Terlebih Dahulu')}
                                             </h3>
-                                            <p className="text-gray-600 max-w-md mx-auto mb-6">
+                                            <p className="text-gray-600 max-w-md mx-auto text-sm">
                                                 {getText(
-                                                    'Please fill in your personal information and select a return date in the form on the right before selecting equipment.',
-                                                    'Silakan isi informasi pribadi Anda dan pilih tanggal pengembalian di formulir sebelah kanan sebelum memilih peralatan.'
+                                                    'Please select your study program above to display general equipment and equipment belonging to your study program.',
+                                                    'Silakan pilih program studi di atas untuk menampilkan peralatan umum dan peralatan milik program studi Anda.'
                                                 )}
                                             </p>
-                                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 max-w-sm mx-auto text-left">
-                                                <p className="text-sm font-medium text-amber-800 mb-2">{getText('Required fields:', 'Kolom wajib diisi:')}</p>
-                                                <ul className="text-sm text-amber-700 space-y-1">
-                                                    <li className="flex items-center gap-2">
-                                                        {identityNumber ? <CheckCircle className="h-4 w-4 text-green-500" /> : <X className="h-4 w-4 text-red-400" />}
-                                                        {getText('Identity Number', 'Nomor Identitas')}
-                                                    </li>
-                                                    <li className="flex items-center gap-2">
-                                                        {fullName ? <CheckCircle className="h-4 w-4 text-green-500" /> : <X className="h-4 w-4 text-red-400" />}
-                                                        {getText('Full Name', 'Nama Lengkap')}
-                                                    </li>
-                                                    <li className="flex items-center gap-2">
-                                                        {phoneNumber ? <CheckCircle className="h-4 w-4 text-green-500" /> : <X className="h-4 w-4 text-red-400" />}
-                                                        {getText('Phone Number', 'Nomor Telepon')}
-                                                    </li>
-                                                    <li className="flex items-center gap-2">
-                                                        {selectedStudyProgramId ? <CheckCircle className="h-4 w-4 text-green-500" /> : <X className="h-4 w-4 text-red-400" />}
-                                                        {getText('Study Program', 'Program Studi')}
-                                                    </li>
-                                                    <li className="flex items-center gap-2">
-                                                        {returnDate ? <CheckCircle className="h-4 w-4 text-green-500" /> : <X className="h-4 w-4 text-red-400" />}
-                                                        {getText('Return Date', 'Tanggal Pengembalian')}
-                                                    </li>
-                                                </ul>
-                                            </div>
                                         </div>
                                     ) : (
                                         <>
-                                            {/* Info Banner */}
-                                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                                <div className="flex items-start space-x-2">
-                                                    <Info className="h-5 w-5 text-blue-600 mt-0.5" />
-                                                    <div className="text-sm text-blue-800">
-                                                        <p className="font-medium">{getText('Information', 'Informasi')}</p>
-                                                        <p className="mt-1">
-                                                            {identityVerified
-                                                                ? getText('Showing equipment available for your department.', 'Menampilkan peralatan yang tersedia untuk departemen Anda.')
-                                                                : getText('Showing all available equipment.', 'Menampilkan semua peralatan yang tersedia.')}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {/* Equipment Type Tabs */}
-                                            <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setEquipmentTab('general')}
-                                                    className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all ${equipmentTab === 'general'
-                                                        ? 'bg-white text-green-600 shadow-md'
-                                                        : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
-                                                        }`}
-                                                >
-                                                    <div className="flex items-center justify-center gap-2">
-                                                        <Package className="h-4 w-4" />
-                                                        {getText('General Equipment', 'Peralatan Umum')}
-                                                    </div>
-                                                    <p className="text-xs font-normal mt-0.5 opacity-70">
-                                                        {getText('For everyone', 'General')}
-                                                    </p>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setEquipmentTab('lab')}
-                                                    className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold transition-all ${equipmentTab === 'lab'
-                                                        ? 'bg-white text-blue-600 shadow-md'
-                                                        : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
-                                                        }`}
-                                                >
-                                                    <div className="flex items-center justify-center gap-2">
-                                                        <FlaskConical className="h-4 w-4" />
-                                                        {getText('Lab Equipment', 'Peralatan Lab')}
-                                                    </div>
-                                                    <p className="text-xs font-normal mt-0.5 opacity-70">
-                                                        {getText('For your Study Program', 'Sesuai Program Studi')}
-                                                    </p>
-                                                </button>
-                                            </div>
-
                                             {/* Search and Filter */}
                                             <div className="flex flex-col sm:flex-row gap-4">
                                                 <div className="relative flex-1">
@@ -1845,14 +1832,15 @@ const ToolLending: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Personal Info & Submit - visually on LEFT */}
-                            <div className="lg:col-span-1 relative z-10 order-1">
-                                <div className="bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 p-6 space-y-6 sticky top-4">
+                            {/* Step 3: Personal Info, Return Date & Submit (RIGHT) */}
+                            <div className="lg:col-span-1 relative z-10 order-2">
+                                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-[#DAA06D]/30 p-6 space-y-6 sticky top-4">
                                     {/* Personal Information */}
                                     <div>
                                         <div className="flex items-center space-x-3 mb-6">
-                                            <User className="h-6 w-6 text-purple-600" />
-                                            <h2 className="text-xl font-bold text-gray-800">{getText('Personal Information', 'Informasi Pribadi')}</h2>
+                                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#8C5830] text-white text-sm font-bold">3</span>
+                                            <User className="h-6 w-6 text-[#8C5830]" />
+                                            <h2 className="text-xl font-bold text-gray-800">{getText('Borrower Info & Date', 'Identitas & Tanggal')}</h2>
                                         </div>
 
                                         <div className="space-y-4">
@@ -1927,55 +1915,6 @@ const ToolLending: React.FC = () => {
                                                     placeholder="08xxxxxxxxxx"
                                                     className="w-full px-3 py-2 bg-white/50 border border-gray-200/50 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                                                 />
-                                            </div>
-
-                                            {/* Study Program (Merged Feature) */}
-                                            <div className="relative">
-                                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                    {getText('Study Program', 'Program Studi')} *
-                                                </label>
-                                                <div className="relative">
-                                                    <input
-                                                        type="text"
-                                                        value={studyProgramSearchTerm}
-                                                        onChange={(e) => {
-                                                            setStudyProgramSearchTerm(e.target.value);
-                                                            setShowStudyProgramDropdown(true);
-                                                        }}
-                                                        onFocus={() => setShowStudyProgramDropdown(true)}
-                                                        placeholder={getText("Search Study Program", "Cari Program Studi")}
-                                                        className="w-full px-3 py-2 pr-10 bg-white/50 border border-gray-200/50 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-                                                    />
-                                                    <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                                </div>
-
-                                                {showStudyProgramDropdown && (
-                                                    <div
-                                                        className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto"
-                                                        onMouseLeave={() => setShowStudyProgramDropdown(false)}
-                                                    >
-                                                        {filteredStudyPrograms.length > 0 ? (
-                                                            filteredStudyPrograms.map((program) => (
-                                                                <div
-                                                                    key={program.id}
-                                                                    onClick={() => {
-                                                                        setStudyProgramSearchTerm(`${program.name} (${program.code})`);
-                                                                        setSelectedStudyProgramId(program.id);
-                                                                        setShowStudyProgramDropdown(false);
-                                                                    }}
-                                                                    className="px-4 py-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                                                >
-                                                                    <div className="font-medium text-gray-900">{program.name}</div>
-                                                                    <div className="text-sm text-gray-600">{program.department?.name}</div>
-                                                                </div>
-                                                            ))
-                                                        ) : (
-                                                            <div className="p-3 text-center text-gray-500 text-sm">
-                                                                {getText('No study programs found', 'Tidak ada program studi ditemukan')}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
                                             </div>
 
                                             {/* Email (Optional) */}
