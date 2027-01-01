@@ -101,10 +101,8 @@ const FormManagement: React.FC = () => {
     }, [profile, getText]);
 
     useEffect(() => {
-        if (profile) {
-            fetchForms();
-        }
-    }, [profile, fetchForms]);
+        fetchForms();
+    }, [fetchForms]);
 
     // Filter forms
     const filteredForms = useMemo(() => {
@@ -216,7 +214,7 @@ const FormManagement: React.FC = () => {
                     theme_color: form.theme_color,
                     is_active: false,
                     is_public: form.is_public,
-                    created_by: profile?.id,
+                    created_by: profile?.id || null,
                     department_id: form.department_id,
                     study_program_id: form.study_program_id,
                     settings: form.settings,
@@ -258,28 +256,6 @@ const FormManagement: React.FC = () => {
         navigator.clipboard.writeText(url);
         toast.success(getText('Link copied to clipboard', 'Link disalin ke clipboard'));
     };
-
-    // Access control
-    const hasAccess = profile && ['super_admin', 'department_admin'].includes(profile.role);
-
-    if (!hasAccess) {
-        return (
-            <div className="w-full bg-transparent py-24 flex items-center justify-center">
-                <div className="text-center">
-                    <FileText className="h-16 w-16 text-[#DAA06D]/60 mx-auto mb-4" />
-                    <h2 className="text-xl font-semibold text-[#2C2C2C] mb-2">
-                        {getText('Access Denied', 'Akses Ditolak')}
-                    </h2>
-                    <p className="text-stone-600">
-                        {getText(
-                            'You do not have permission to access this page.',
-                            'Anda tidak memiliki izin untuk mengakses halaman ini.'
-                        )}
-                    </p>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <div className="w-full bg-transparent">

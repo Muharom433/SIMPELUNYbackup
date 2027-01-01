@@ -372,6 +372,7 @@ const FormBuilder: React.FC = () => {
                     .from('forms')
                     .update({
                         ...formData,
+                        code: formData.code?.trim() || null,
                         updated_at: new Date().toISOString(),
                     })
                     .eq('id', formId);
@@ -466,7 +467,8 @@ const FormBuilder: React.FC = () => {
                     .from('forms')
                     .insert({
                         ...formData,
-                        created_by: profile?.id,
+                        code: formData.code?.trim() || null,
+                        created_by: profile?.id || null,
                         department_id: profile?.department_id || null,
                     })
                     .select()
@@ -534,7 +536,7 @@ const FormBuilder: React.FC = () => {
 
             navigate('/forms');
         } catch (error: any) {
-            toast.error(getText('Failed to save form', 'Gagal menyimpan formulir'));
+            toast.error(error?.message || getText('Failed to save form', 'Gagal menyimpan formulir'));
         } finally {
             setSaving(false);
         }
