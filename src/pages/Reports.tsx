@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BarChart3,
   Download,
@@ -41,6 +41,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useSystemSettings } from '../contexts/SystemSettingsContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import Pagination from '../components/UI/Pagination';
 import { format, subDays, subMonths, startOfMonth, endOfMonth } from 'date-fns';
 import { toast } from 'react-hot-toast';
 import {
@@ -198,6 +199,9 @@ const Reports: React.FC = () => {
 
   // State for rooms, equipment, and technicians
   const [rooms, setRooms] = useState<{ id: string; name: string; code: string }[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [totalReportsCount, setTotalReportsCount] = useState(0);
   const [equipmentByRoom, setEquipmentByRoom] = useState<{ id: string; name: string; code: string; condition: string }[]>([]);
   const [technicians, setTechnicians] = useState<{ id: string; full_name: string }[]>([]);
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -207,11 +211,18 @@ const Reports: React.FC = () => {
   const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4'];
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [departmentFilter, statusFilter, priorityFilter, searchTerm]);
+
+  useEffect(() => {
     fetchReportData();
-    fetchIssueReports();
     fetchRooms();
     fetchTechnicians();
   }, [dateRange, departmentFilter, statusFilter, priorityFilter]);
+
+  useEffect(() => {
+    fetchIssueReports();
+  }, [departmentFilter, statusFilter, priorityFilter, currentPage, pageSize, searchTerm]);
 
   // Fetch rooms for dropdown
   const fetchRooms = async () => {
@@ -417,13 +428,17 @@ const Reports: React.FC = () => {
 
   const fetchIssueReports = async () => {
     try {
+      const hasSearch = searchTerm.trim().length > 0;
+      const from = (currentPage - 1) * pageSize;
+      const to = from + pageSize - 1;
+
       let query = supabase
         .from('reports')
         .select(`
           *,
           room:rooms(name, code),
           assigned_user:users!assigned_to(full_name)
-        `)
+        `, { count: 'exact' })
         .order('created_at', { ascending: false });
 
       // Apply status filter
@@ -441,10 +456,17 @@ const Reports: React.FC = () => {
         query = query.eq('room.department_id', departmentFilter);
       }
 
-      const { data, error } = await query;
+      if (hasSearch) {
+        query = query.limit(200);
+      } else {
+        query = query.range(from, to);
+      }
+
+      const { data, error, count } = await query;
 
       if (error) throw error;
       setIssueReports(data || []);
+      setTotalReportsCount(hasSearch ? (data || []).length : (count ?? (data || []).length));
     } catch (error) {
       toast.error('Failed to load issue reports');
     }
@@ -811,7 +833,7 @@ const Reports: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white">
+      <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold flex items-center space-x-3">
@@ -1220,6 +1242,19 @@ const Reports: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {!searchTerm.trim() && (
+        <Pagination
+          currentPage={currentPage}
+          totalItems={totalReportsCount}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+        />
+      )}
 
       {/* Issue Detail Modal */}
       {showIssueModal && selectedIssue && (

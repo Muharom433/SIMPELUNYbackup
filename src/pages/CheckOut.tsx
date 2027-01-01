@@ -844,35 +844,33 @@ const CheckOut: React.FC = () => {
 
   // ===== RENDER =====
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-teal-50">
-      {/* Header */}
-      <div className="bg-white/80 backdrop-blur-sm border-b border-white/20 sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 py-6">
+    <div className="w-full bg-transparent">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Header Card */}
+        <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <div className="p-3 bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl shadow-lg">
-                <Package className="h-8 w-8 text-white" />
+              <div className="p-3 bg-white/15 backdrop-blur-sm rounded-2xl border border-white/20 shadow-sm">
+                <Package className="h-7 w-7 text-white" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                <h1 className="text-2xl sm:text-3xl font-bold text-white">
                   Pengembalian & Check Out
                 </h1>
-                <p className="text-gray-600 mt-1">
+                <p className="text-sm text-[#FAF3EA]/90 mt-0.5">
                   Selesaikan pengembalian ruangan dan peralatan yang dipinjam
                 </p>
               </div>
             </div>
             <div className="hidden md:block">
-              <div className="text-right">
-                <div className="text-2xl font-bold text-gray-800">{lightRecords.length}</div>
-                <div className="text-sm text-gray-500">Data Aktif</div>
+              <div className="px-4 py-2 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl text-right">
+                <div className="text-2xl font-bold text-white">{lightRecords.length}</div>
+                <div className="text-xs font-medium text-[#FAF3EA]/90">Data Aktif</div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column - Record Search */}
           <div className="lg:col-span-1 space-y-6 relative z-20">

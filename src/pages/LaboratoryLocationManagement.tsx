@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     Building2, Plus, Edit2, Trash2, ChevronDown, ChevronRight, X, Save, DoorOpen,
     Loader2, Table2, MapPin, Search, Eye, Box, Archive,
@@ -526,26 +526,26 @@ const LaboratoryLocationManagement: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/30 p-6">
+        <div className="space-y-6">
             {/* Header */}
-            <div className="max-w-7xl mx-auto mb-6">
-                <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-white/50 shadow-lg p-6">
+            <div className="max-w-7xl mx-auto">
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl shadow-lg p-6 text-white">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+                            <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center">
                                 <Building2 className="h-7 w-7 text-white" />
                             </div>
                             <div>
-                                <h1 className="text-2xl font-bold text-gray-900">{getText('Laboratory Location Management', 'Manajemen Lokasi Laboratorium')}</h1>
-                                <p className="text-gray-500 text-sm flex items-center gap-2 mt-1">
+                                <h1 className="text-2xl font-bold text-white">{getText('Laboratory Location Management', 'Manajemen Lokasi Laboratorium')}</h1>
+                                <p className="text-white/90 text-sm flex items-center gap-2 mt-1">
                                     <GraduationCap className="h-4 w-4" />
                                     {getText('Manage cabinets, racks, and boxes for your study program', 'Kelola kabinet, rak, dan box untuk program studi Anda')}
                                 </p>
                             </div>
                         </div>
                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                            <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={getText('Search rooms...', 'Cari ruangan...')} className="pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white/80 w-64 transition-all" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/70" />
+                            <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={getText('Search rooms...', 'Cari ruangan...')} className="pl-10 pr-4 py-2.5 border border-white/30 rounded-xl focus:ring-2 focus:ring-white/50 focus:border-white/50 outline-none bg-white/15 text-white placeholder:text-white/70 w-64 transition-all" />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">

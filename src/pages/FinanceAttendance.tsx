@@ -3233,9 +3233,9 @@ const FinanceAttendance: React.FC = () => {
     }
 
     return (
-        <div className="space-y-6 p-4 sm:p-6">
+        <div className="space-y-6">
             {/* Header */}
-            <div className="bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 rounded-xl p-6 text-white">
+            <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3 mb-2">
@@ -3714,33 +3714,33 @@ const FinanceAttendance: React.FC = () => {
 
             {/* Lampiran LPJ Download Section - Shown in Reports tab regardless of stats */}
             {activeTab === 'reports' && (
-                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl shadow-sm p-6 text-white">
-                    <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-                        <FileText className="w-5 h-5" />
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-blue-600" />
                         Cetak Lampiran LPJ (Per Hari)
                     </h3>
-                    <p className="text-blue-100 text-sm mb-4">
+                    <p className="text-gray-600 text-sm mb-4">
                         Pilih tanggal kemudian download lampiran LPJ. Format: DAFTAR HADIR DOSEN untuk tanggal yang dipilih dengan tanda tangan.
                     </p>
 
                     <div className="flex flex-wrap items-end gap-4">
                         {/* Date Picker */}
                         <div className="flex-shrink-0">
-                            <label className="block text-sm font-medium text-blue-100 mb-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
                                 Pilih Tanggal
                             </label>
                             <input
                                 type="date"
                                 value={lpjDate}
                                 onChange={(e) => setLpjDate(e.target.value)}
-                                className="px-4 py-2 rounded-lg border-0 text-gray-900 focus:ring-2 focus:ring-white"
+                                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             />
                         </div>
 
                         {/* Download Buttons */}
                         <button
                             onClick={() => generateLPJPDF('homebase', lpjDate)}
-                            className="px-4 py-2 bg-white text-blue-600 rounded-lg font-medium hover:bg-blue-50 transition-colors flex items-center gap-2"
+                            className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center gap-2"
                         >
                             <Download className="w-4 h-4" />
                             Download LPJ (Homebase)
@@ -3754,7 +3754,7 @@ const FinanceAttendance: React.FC = () => {
                         </button>
                     </div>
 
-                    <p className="text-blue-200 text-xs mt-3">
+                    <p className="text-gray-500 text-xs mt-3">
                         📅 Tanggal terpilih: {format(new Date(lpjDate), 'EEEE, d MMMM yyyy', { locale: localeId })}
                     </p>
                 </div>

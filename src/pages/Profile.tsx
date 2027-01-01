@@ -428,7 +428,7 @@ const Profile: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="w-full bg-transparent py-12 flex items-center justify-center">
         <div className="text-center">
           <UserIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <p className="text-gray-500">{getText('Please sign in to view profile', 'Silakan masuk untuk melihat profil')}</p>
@@ -438,7 +438,7 @@ const Profile: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="w-full bg-transparent">
       {/* Crop Modal */}
       {isCropModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75 p-4">

@@ -558,55 +558,53 @@ const ItemHistory = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white/80 backdrop-blur-sm border-b border-white/20 sticky top-0 z-30">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
-                <History className="h-8 w-8 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                  {getText('Item Transfer History', 'Histori Mutasi Barang')}
-                </h1>
-                <p className="text-gray-600 mt-1 text-sm max-w-2xl">
-                  {getText('Track all equipment movements across rooms', 'Lacak semua perpindahan barang antar ruangan')}
-                </p>
-              </div>
+      <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="p-3 bg-white/20 backdrop-blur-sm rounded-2xl">
+              <History className="h-8 w-8 text-white" />
             </div>
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <button
-                onClick={handleExportExcel}
-                className="flex items-center justify-center px-4 h-[42px] bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors shadow-sm text-sm font-medium"
-                title={getText('Export to Excel', 'Export ke Excel')}
-              >
-                <Download className="h-4 w-4 mr-2" />
-                {getText('Export', 'Export')}
-              </button>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                {getText('Item Transfer History', 'Histori Mutasi Barang')}
+              </h1>
+              <p className="text-white/90 mt-1 text-sm max-w-2xl">
+                {getText('Track all equipment movements across rooms', 'Lacak semua perpindahan barang antar ruangan')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              onClick={handleExportExcel}
+              className="flex items-center justify-center px-4 h-[42px] bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-xl transition-colors text-sm font-medium border border-white/25"
+              title={getText('Export to Excel', 'Export ke Excel')}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {getText('Export', 'Export')}
+            </button>
 
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="flex items-center px-4 h-[42px] bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow-sm text-sm font-medium"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {getText('Add Transfer', 'Tambah Mutasi')}
-              </button>
-              
-              <button
-                onClick={handleCopyLink}
-                className="flex items-center px-4 h-[42px] bg-purple-600 text-white rounded-xl hover:bg-purple-700 transition-colors shadow-sm text-sm font-medium"
-              >
-                {copied ? <CheckCircle className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
-                {copied ? getText('Copied!', 'Tersalin!') : getText('Form Link', 'Link Form')}
-              </button>
-            </div>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center px-4 h-[42px] bg-white text-[#8C5830] rounded-xl hover:bg-amber-50 transition-colors shadow-sm text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              {getText('Add Transfer', 'Tambah Mutasi')}
+            </button>
+            
+            <button
+              onClick={handleCopyLink}
+              className="flex items-center px-4 h-[42px] bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-xl transition-colors text-sm font-medium border border-white/25"
+            >
+              {copied ? <CheckCircle className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+              {copied ? getText('Copied!', 'Tersalin!') : getText('Form Link', 'Link Form')}
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="space-y-6">
 
       {isLocalMode && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">

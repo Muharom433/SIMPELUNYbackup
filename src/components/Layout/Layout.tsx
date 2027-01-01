@@ -42,11 +42,11 @@ const Layout: React.FC = () => {
   }, [sidebarOpen]);
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen overflow-hidden bg-[#FAF3EA]">
       {/* Sidebar Container */}
       <div className={`
-        ${sidebarOpen ? 'fixed inset-y-0 left-0 w-80 z-50' : 'hidden'} 
-        lg:block lg:relative lg:w-80 lg:z-auto
+        ${sidebarOpen ? 'fixed inset-y-0 left-0 w-72 z-50' : 'hidden'} 
+        lg:block lg:relative lg:w-72 lg:flex-shrink-0 lg:z-auto
         transition-all duration-300 ease-in-out
       `}>
         <Sidebar 
@@ -57,7 +57,7 @@ const Layout: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex flex-col flex-1 min-w-0">
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         {/* Header */}
         <Header
           user={user}
@@ -66,9 +66,23 @@ const Layout: React.FC = () => {
           onSignIn={signIn}
         />
         
-        {/* Page Content */}
-        <main className="flex-1 overflow-auto bg-gradient-to-br from-gray-50 to-blue-50">
-          <Outlet />
+        {/* Page Content with Fakultas Vokasi Stopmap background & edge-only Kawung pattern */}
+        <main className="relative flex-1 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#FAF3EA] via-[#F5E7D6] to-[#F0D5B8]">
+          {/* Edge-only Kawung pattern (subtle at corners/edges, clean center) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 lg:left-72 top-16 z-0 opacity-20"
+            style={{
+              backgroundImage: "url('/pattern_kawung.svg')",
+              backgroundSize: '140px 140px',
+              backgroundRepeat: 'repeat',
+              maskImage: 'radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, black 100%)',
+              WebkitMaskImage: 'radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, black 100%)',
+            }}
+          />
+          <div className="relative z-10 min-h-full w-full min-w-0 px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

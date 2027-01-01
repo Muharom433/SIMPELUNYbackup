@@ -545,23 +545,23 @@ const FormBuilder: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <RefreshCw className="h-8 w-8 animate-spin text-blue-600" />
+            <div className="w-full bg-transparent py-24 flex items-center justify-center">
+                <RefreshCw className="h-8 w-8 animate-spin text-[#8C5830]" />
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gray-100">
-            {/* Header */}
-            <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-between h-16">
+        <div className="w-full bg-transparent">
+            <div className="max-w-7xl mx-auto space-y-6">
+                {/* Header */}
+                <header className="bg-white/95 backdrop-blur-md border border-[#DAA06D]/35 rounded-3xl shadow-sm px-6 py-4">
+                    <div className="flex items-center justify-between">
                         {/* Back & Title */}
                         <div className="flex items-center space-x-4">
                             <button
                                 onClick={() => navigate('/forms')}
-                                className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+                                className="p-2 text-[#6B3F1D] hover:bg-[#FAF3EA] rounded-xl transition-colors"
                             >
                                 <ArrowLeft className="h-5 w-5" />
                             </button>
@@ -570,7 +570,7 @@ const FormBuilder: React.FC = () => {
                                 value={formData.title}
                                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                                 placeholder={getText('Untitled Form', 'Formulir Tanpa Judul')}
-                                className="text-xl font-semibold text-gray-900 bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-400"
+                                className="text-xl font-bold text-[#2C2C2C] bg-transparent border-none focus:outline-none focus:ring-0 placeholder-stone-400"
                             />
                         </div>
 
@@ -619,7 +619,7 @@ const FormBuilder: React.FC = () => {
                             <button
                                 onClick={handleSave}
                                 disabled={saving}
-                                className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                                className="flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-[#8C5830] to-[#B47A4B] text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm font-medium"
                             >
                                 {saving ? (
                                     <RefreshCw className="h-5 w-5 animate-spin" />
@@ -630,8 +630,7 @@ const FormBuilder: React.FC = () => {
                             </button>
                         </div>
                     </div>
-                </div>
-            </header>
+                </header>
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
                 <div className="flex gap-6">
@@ -1151,6 +1150,7 @@ const FormBuilder: React.FC = () => {
                         </div>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );

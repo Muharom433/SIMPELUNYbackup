@@ -1441,33 +1441,31 @@ const ToolLending: React.FC = () => {
     // ==================== MAIN RENDER ====================
 
     return (
-        <main className="flex-1 overflow-auto bg-gradient-to-br from-gray-50 to-blue-50">
-            <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
-                {/* Header - sticky like BookRoom */}
-                <div className="bg-white/80 backdrop-blur-sm border-b border-white/20 sticky top-0 z-30">
-                    <div className="max-w-7xl mx-auto px-4 py-6">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-4">
-                                <div className="p-3 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
-                                    <Wrench className="h-8 w-8 text-white" />
-                                </div>
-                                <div>
-                                    <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                                        {getText('Equipment Lending', 'Peminjaman Peralatan')}
-                                    </h1>
-                                    <p className="text-gray-600 mt-1">
-                                        {getText('Borrow equipment for your needs', 'Pinjam peralatan untuk kebutuhan Anda')}
-                                    </p>
-                                </div>
+        <div className="w-full bg-transparent">
+            <div className="max-w-7xl mx-auto space-y-6">
+                {/* Header Card */}
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-4">
+                            <div className="p-3 bg-white/15 backdrop-blur-sm rounded-2xl border border-white/20 shadow-sm">
+                                <Wrench className="h-7 w-7 text-white" />
                             </div>
-                            <div className="hidden md:block">
-                                <div className="text-right">
-                                    <div className="text-2xl font-bold text-gray-800">
-                                        {filteredEquipment.length}
-                                    </div>
-                                    <div className="text-sm text-gray-500">
-                                        {getText('Available Equipment', 'Peralatan Tersedia')}
-                                    </div>
+                            <div>
+                                <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                                    {getText('Equipment Lending', 'Peminjaman Peralatan')}
+                                </h1>
+                                <p className="text-sm text-[#FAF3EA]/90 mt-0.5">
+                                    {getText('Borrow equipment for your needs', 'Pinjam peralatan untuk kebutuhan Anda')}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="hidden md:block">
+                            <div className="px-4 py-2 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl text-right">
+                                <div className="text-2xl font-bold text-white">
+                                    {filteredEquipment.length}
+                                </div>
+                                <div className="text-xs font-medium text-[#FAF3EA]/90">
+                                    {getText('Available Equipment', 'Peralatan Tersedia')}
                                 </div>
                             </div>
                         </div>
@@ -2318,7 +2316,7 @@ const ToolLending: React.FC = () => {
                     </div>
                 )}
             </div>
-        </main>
+        </div>
     );
 };
 

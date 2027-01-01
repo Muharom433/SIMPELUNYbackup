@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -18,6 +18,7 @@ import {
   PieChart,
   ArrowUp,
   ArrowDown,
+  ArrowRight,
   Eye,
   Plus,
   Star,
@@ -133,9 +134,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [showOverlay, setShowOverlay] = useState(true);
   const [showScrollIndicator, setShowScrollIndicator] = useState(true);
 
-  // Interactive mouse tracking for hero section
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+  // Interactive mouse tracking & water ripple state for hero section
+  const [mousePosition, setMousePosition] = useState({ x: 50, y: 50 });
   const [isHovering, setIsHovering] = useState(false);
+  const [waterRipples, setWaterRipples] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const lastRippleRef = useRef<number>(0);
   const heroRef = React.useRef<HTMLDivElement>(null);
 
   // Floating particles with smoke movement
@@ -276,6 +279,28 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       }
       return p;
     }));
+
+    const rippleNow = Date.now();
+    if (rippleNow - lastRippleRef.current > 150) {
+      lastRippleRef.current = rippleNow;
+      const id = rippleNow + Math.random();
+      setWaterRipples(prev => [...prev.slice(-5), { id, x, y }]);
+      setTimeout(() => {
+        setWaterRipples(prev => prev.filter(r => r.id !== id));
+      }, 950);
+    }
+  }, []);
+
+  const triggerWaterTap = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!heroRef.current) return;
+    const rect = heroRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    const id = Date.now() + Math.random();
+    setWaterRipples(prev => [...prev.slice(-5), { id, x, y }]);
+    setTimeout(() => {
+      setWaterRipples(prev => prev.filter(r => r.id !== id));
+    }, 950);
   }, []);
 
   useEffect(() => {
@@ -407,44 +432,78 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const quickActions = getQuickActions();
 
   return (
-    <div className="min-h-screen bg-gray-50 overflow-x-hidden">
-      {/* Scroll Indicator Arrow - Completely disappears at specific height */}
-      {showScrollIndicator && (
-        <div
-          className="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-40 pointer-events-none transition-all duration-300 ease-out"
-          style={{
-            opacity: Math.max(0, 1 - scrollY / 250),
-            transform: `translate(-50%, ${Math.min(scrollY * 0.3, 50)}px)`
-          }}
-        >
-          <div className="flex flex-col items-center gap-2">
-            <span className="text-sm font-medium text-amber-800/60 tracking-wider uppercase text-[10px] animate-pulse">
-              Scroll Down
-            </span>
-            <div className="bg-white/50 backdrop-blur-xl p-3 rounded-full shadow-xl border border-amber-200/30 animate-bounce">
-              <ChevronDown className="w-6 h-6 text-amber-700" />
-            </div>
-          </div>
-        </div>
-      )}
+    <div className="w-full bg-transparent overflow-x-hidden">
 
-      {/* Hero Section - Modern Elegant Background with #daa06d */}
+      {/* Hero Section - Frosted blur rounded card */}
       <div
         ref={heroRef}
-        className="min-h-screen w-full flex items-center relative overflow-hidden cursor-default"
-        style={{
-          background: `
-            radial-gradient(ellipse 120% 80% at ${mousePosition.x}% ${mousePosition.y}%, rgba(218, 160, 109, 0.25) 0%, transparent 50%),
-            radial-gradient(ellipse 80% 60% at 20% 30%, rgba(232, 213, 196, 0.4) 0%, transparent 60%),
-            radial-gradient(ellipse 70% 50% at 80% 70%, rgba(218, 160, 109, 0.2) 0%, transparent 50%),
-            linear-gradient(135deg, #fffbf5 0%, #f8f0e6 25%, #f3e8d9 50%, #ebe0d1 75%, #e8d5c4 100%)
-          `,
-          transition: 'background 0.4s ease-out'
-        }}
+        className="max-w-7xl mx-auto rounded-3xl border border-[#DAA06D]/30 bg-[#FAF3EA]/60 backdrop-blur-md shadow-sm relative overflow-hidden cursor-default animate-fade-in-up"
         onMouseMove={handleMouseMove}
-        onMouseEnter={() => setIsHovering(true)}
+        onMouseEnter={(e) => {
+          setIsHovering(true);
+          triggerWaterTap(e);
+        }}
         onMouseLeave={() => setIsHovering(false)}
+        onClick={triggerWaterTap}
       >
+        {/* Ambient Still-Water Pool & Breeze Wave Layers (selalu terlihat walau tidak di-hover) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 animate-water-pool"
+          style={{
+            background:
+              'radial-gradient(ellipse 75% 55% at 25% 35%, rgba(255, 255, 255, 0.52) 0%, transparent 62%), radial-gradient(ellipse 70% 55% at 78% 68%, rgba(218, 160, 109, 0.28) 0%, transparent 62%)',
+          }}
+        />
+        {/* Flowing Breeze Water Waves */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-28 overflow-hidden opacity-75">
+          <svg
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 w-[200%] h-24 animate-wave-slow"
+          >
+            <path
+              d="M0,48 C180,90 360,10 540,48 C720,86 900,14 1080,48 C1260,82 1350,28 1440,48 L1440,120 L0,120 Z"
+              fill="rgba(218, 160, 109, 0.22)"
+            />
+          </svg>
+          <svg
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 w-[200%] h-20 animate-wave-reverse"
+          >
+            <path
+              d="M0,62 C200,20 400,98 600,60 C800,22 1000,96 1200,58 C1320,36 1380,52 1440,62 L1440,120 L0,120 Z"
+              fill="rgba(255, 255, 255, 0.38)"
+            />
+          </svg>
+        </div>
+        {/* Ambient Gentle Pond Ripples */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <span className="ambient-water-ring" style={{ left: '68%', top: '52%', animationDelay: '0s' }} />
+          <span className="ambient-water-ring" style={{ left: '34%', top: '65%', animationDelay: '2.4s' }} />
+        </div>
+
+        {/* Interactive Liquid Caustic Glow on Hover */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: isHovering ? 1 : 0,
+            background: `radial-gradient(240px circle at ${mousePosition.x}% ${mousePosition.y}%, rgba(255, 255, 255, 0.48), rgba(218, 160, 109, 0.18) 45%, transparent 75%)`,
+          }}
+        />
+
+        {/* Water Ripple Rings */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          {waterRipples.map((r) => (
+            <span
+              key={r.id}
+              className="water-ripple-ring"
+              style={{ left: `${r.x}%`, top: `${r.y}%` }}
+            />
+          ))}
+        </div>
         {/* Elegant Floating Particles */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden"
           style={{ transform: `translateY(${scrollY * 0.15}px)` }}>
@@ -581,215 +640,191 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         </div>
 
         {/* Hero Content */}
-        <div className="relative px-6 py-8 sm:px-12 lg:px-16">
-          <div className="max-w-7xl mx-auto">
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
-              {/* Left Content */}
-              <div className="space-y-6" style={{ color: '#2c1810' }}>
-                <div className="space-y-4">
-                  <div className="inline-flex items-center px-4 py-2 bg-white bg-opacity-30 backdrop-blur-sm rounded-full text-sm font-medium">
-                    <Star className="w-4 h-4 mr-2" style={{ color: '#8b4513' }} />
-                    All in One Services
-                  </div>
-                  <h1 className="text-4xl sm:text-5xl lg:text-7xl font-bold leading-tight">
-                    {getText('Faculty of', 'Fakultas')}
-                    <span className="block bg-clip-text text-transparent" style={{ background: 'linear-gradient(to right, #8b4513, #654321)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                      {getText('Vocational', 'Vokasi')}
-                    </span>
-                  </h1>
-                  <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold" style={{ color: '#3c2415' }}>
-                    {getText('Yogyakarta State University', 'Universitas Yogyakarta')}
-                  </h2>
-                  <p className="text-sm sm:text-base lg:text-lg leading-relaxed max-w-lg" style={{ color: '#4a2c1a' }}>
-                    SIMPEL kuliah or Sistem Pelayanan kuliah is an Innovation to improve our services.
-                  </p>
+        <div className="relative max-w-7xl mx-auto px-4 py-8 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+            {/* Left Content */}
+            <div className="space-y-6 animate-fade-in-up" style={{ color: '#2C2C2C' }}>
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8C5830]">
+                  <span className="w-8 h-[2px] bg-[#DAA06D]" />
+                  <span>All in One Services</span>
                 </div>
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight">
+                  <span className="text-[#2C2C2C]">{getText('Faculty of', 'Fakultas')}</span>
+                  <span className="block bg-gradient-to-r from-[#8C5830] via-[#B47A4B] to-[#DAA06D] bg-clip-text text-transparent">
+                    {getText('Vocational', 'Vokasi')}
+                  </span>
+                </h1>
+                <h2 className="text-lg sm:text-xl font-semibold text-[#6B3F1D]">
+                  {getText('Yogyakarta State University', 'Universitas Negeri Yogyakarta')}
+                </h2>
+                <p className="text-sm sm:text-base leading-relaxed max-w-lg text-stone-700">
+                  {getText(
+                    'SIMPEL Kuliah (Academic Service System) is an integrated digital platform to streamline room booking, equipment lending, and academic scheduling.',
+                    'SIMPEL Kuliah (Sistem Pelayanan Kuliah) adalah platform terintegrasi untuk peminjaman ruangan, peminjaman peralatan, dan layanan akademik Fakultas Vokasi UNY.'
+                  )}
+                </p>
+              </div>
 
-                {/* Contact Info */}
-                <div className="flex items-center space-x-6 text-sm" style={{ color: '#654321' }}>
-                  <div className="flex items-center space-x-2">
-                    <MapPin className="w-4 h-4" />
-                    <span>{getText('Faculty of Vocational', 'FakultasVokasi')}</span>
-                  </div>
+              {/* Quick CTA Buttons */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  onClick={() => navigate('/book')}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8C5830] to-[#B47A4B] text-white text-sm font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>{getText('Book a Room', 'Pinjam Ruangan')}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => navigate('/room-info')}
+                  className="px-5 py-2.5 rounded-xl bg-white/80 hover:bg-white text-[#6B3F1D] border border-[#DAA06D]/50 text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2"
+                >
+                  <MapPin className="w-4 h-4 text-[#8C5830]" />
+                  <span>{getText('Room Info', 'Info Ruangan')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right Content - Mascot & Taglines cleanly framed */}
+            <div className="relative flex items-center justify-center min-h-[340px] sm:min-h-[400px] py-4">
+              <div className="relative z-10 flex items-center justify-center">
+                <img
+                  src={peopleImage}
+                  alt="Maskot Fakultas Vokasi UNY"
+                  className="w-60 sm:w-72 lg:w-80 h-auto object-contain drop-shadow-xl transition-transform duration-500 hover:scale-105"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    target.style.display = 'none';
+                    const nextEl = target.nextElementSibling as HTMLElement;
+                    if (nextEl) nextEl.style.display = 'flex';
+                  }}
+                />
+                <div className="w-full h-64 flex items-center justify-center" style={{ display: 'none' }}>
+                  <Users className="w-28 h-28 text-[#DAA06D]" />
                 </div>
               </div>
 
-              {/* Right Content - People Image with Text Bubbles */}
-              <div className="relative">
-                <div
-                  className="relative transform transition-transform duration-1000"
-                  style={{ transform: `translateY(${scrollY * 0.1}px) rotateY(${scrollY * 0.02}deg)` }}
-                >
-                  {/* Main Container */}
-                  <div className="relative flex items-center justify-center min-h-[500px]">
-                    {/* People Image */}
-                    <div className="relative z-10">
-                      <img
-                        src={peopleImage}
-                        alt="Graduate Student"
-                        className="w-full h-auto max-w-xs lg:max-w-md object-contain"
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          target.style.display = 'none';
-                          const nextEl = target.nextElementSibling as HTMLElement;
-                          if (nextEl) nextEl.style.display = 'flex';
-                        }}
-                      />
-                      <div className="w-full h-80 flex items-center justify-center" style={{ display: 'none' }}>
-                        <Users className="w-32 h-32 text-amber-400" />
-                      </div>
-                    </div>
+              {/* Building Text - Top Left inside frame */}
+              <div
+                className="absolute top-2 left-0 sm:left-4 z-20 pointer-events-none"
+                style={{ animation: 'float 6s ease-in-out infinite' }}
+              >
+                <img
+                  src={buildImage}
+                  alt="Building Career"
+                  className="w-44 sm:w-56 lg:w-64 h-auto drop-shadow-md"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    target.style.display = 'none';
+                  }}
+                />
+              </div>
 
-                    {/* Building Text - Top Left Corner */}
-                    <div
-                      className="absolute top-12 -left-12 lg:top-6 lg:-left-20 z-20"
-                      style={{ animation: 'float 6s ease-in-out infinite' }}
-                    >
-                      <img
-                        src={buildImage}
-                        alt="Building Career"
-                        className="w-80 h-auto lg:w-104 drop-shadow-lg"
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          target.style.display = 'none';
-                          const nextEl = target.nextElementSibling as HTMLElement;
-                          if (nextEl) nextEl.style.display = 'block';
-                        }}
-                      />
-                      <div
-                        className="bg-white rounded-2xl p-3 shadow-xl border border-gray-100"
-                        style={{ display: 'none' }}
-                      >
-                        <span className="text-base font-bold text-amber-700">
-                          BUILDING CAREER
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Shaping Text - Bottom Right Corner */}
-                    <div
-                      className="absolute -bottom-8 -right-16 lg:-bottom-12 lg:-right-24 z-20"
-                      style={{ animation: 'float 6s ease-in-out infinite 3s' }}
-                    >
-                      <img
-                        src={shapeImage}
-                        alt="Shaping Future"
-                        className="w-80 h-auto lg:w-104 drop-shadow-lg"
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          target.style.display = 'none';
-                          const nextEl = target.nextElementSibling as HTMLElement;
-                          if (nextEl) nextEl.style.display = 'block';
-                        }}
-                      />
-                      <div
-                        className="bg-white rounded-2xl p-3 shadow-xl border border-gray-100"
-                        style={{ display: 'none' }}
-                      >
-                        <span className="text-base font-bold text-orange-700">
-                          SHAPING FUTURE
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              {/* Shaping Text - Bottom Right inside frame */}
+              <div
+                className="absolute bottom-0 right-0 sm:right-4 z-20 pointer-events-none"
+                style={{ animation: 'float 6s ease-in-out infinite 3s' }}
+              >
+                <img
+                  src={shapeImage}
+                  alt="Shaping Future"
+                  className="w-44 sm:w-56 lg:w-64 h-auto drop-shadow-md"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    target.style.display = 'none';
+                  }}
+                />
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* About Application Section */}
-      <div className="py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-12 lg:px-16">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            {/* Left Content - Description */}
-            <div className="space-y-8">
-              <div className="space-y-6">
-                <div className="inline-flex items-center px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
-                  <BookMarked className="w-4 h-4 mr-2" />
-                  {getText('About Application', 'Tentang Aplikasi')}
-                </div>
-
-                <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 leading-tight">
-                  {getText('SIMPEL Kuliah', 'SIMPEL Kuliah')}
-                  <span className="block text-blue-600">{getText('Smart Campus Solution', 'Solusi Kampus Cerdas')}</span>
-                </h2>
-
-                <div className="space-y-6 text-gray-600 leading-relaxed">
-                  <div>
-                    <p className="text-lg">
-                      {getText(
-                        'SIMPEL Kuliah (Sistem Pelayanan Kuliah) is an innovative platform specifically designed to optimize campus facility management at the Faculty of Vocational UNY. This system provides an integrated solution for room booking, equipment lending, and digital schedule management.',
-                        'SIMPEL Kuliah (Sistem Pelayanan Kuliah) adalah platform inovatif yang dirancang khusus untuk mengoptimalkan pengelolaan fasilitas kampus di Fakultas Vokasi UNY. Sistem ini menyediakan solusi terintegrasi untuk pemesanan ruangan, peminjaman peralatan, dan manajemen jadwal secara digital.'
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </div>
+      {/* About Application Section - Clean without outer card wrapper */}
+      <div className="max-w-7xl mx-auto py-8 sm:py-12 animate-fade-in-up">
+        <div className="px-4 sm:px-8 lg:px-12">
+        <div className="grid lg:grid-cols-2 gap-10 items-center">
+          {/* Left Content - Description */}
+          <div className="space-y-6">
+            <div className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8C5830]">
+              <span className="w-8 h-[2px] bg-[#DAA06D]" />
+              <span>{getText('About Application', 'Tentang Aplikasi')}</span>
             </div>
 
-            {/* Right Content - YouTube Video */}
-            <div className="relative">
-              <div className="relative bg-gradient-to-br from-gray-100 to-gray-200 rounded-3xl p-8 shadow-2xl">
-                <div className="aspect-video rounded-2xl overflow-hidden shadow-xl">
-                  {dashboard_video_url ? (
-                    <iframe
-                      width="100%"
-                      height="100%"
-                      src={dashboard_video_url}
-                      title="SIMPEL Kuliah Demo Video"
-                      frameBorder="0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                      className="rounded-2xl"
-                    ></iframe>
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gray-800 text-white">
-                      <div className="text-center p-6">
-                        <Play className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                        <p className="text-sm text-gray-400">Video tutorial belum diset.</p>
-                      </div>
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#2C2C2C] leading-tight">
+              {getText('SIMPEL Kuliah', 'SIMPEL Kuliah')}
+              <span className="block bg-gradient-to-r from-[#8C5830] to-[#DAA06D] bg-clip-text text-transparent">
+                {getText('Smart Campus Solution', 'Solusi Kampus Cerdas')}
+              </span>
+            </h2>
+
+            <p className="text-base sm:text-lg text-stone-600 leading-relaxed">
+              {getText(
+                'SIMPEL Kuliah (Sistem Pelayanan Kuliah) is an innovative platform specifically designed to optimize campus facility management at the Faculty of Vocational UNY. This system provides an integrated solution for room booking, equipment lending, and digital schedule management.',
+                'SIMPEL Kuliah (Sistem Pelayanan Kuliah) adalah platform inovatif yang dirancang khusus untuk mengoptimalkan pengelolaan fasilitas kampus di Fakultas Vokasi UNY. Sistem ini menyediakan solusi terintegrasi untuk pemesanan ruangan, peminjaman peralatan, dan manajemen jadwal secara digital.'
+              )}
+            </p>
+          </div>
+
+          {/* Right Content - YouTube Video */}
+          <div className="relative">
+            <div className="relative bg-gradient-to-br from-[#FAF3EA] to-[#F0D5B8]/60 border border-[#DAA06D]/40 rounded-2xl p-4 sm:p-6 shadow-md">
+              <div className="aspect-video rounded-xl overflow-hidden shadow-lg bg-[#2C2C2C]">
+                {dashboard_video_url ? (
+                  <iframe
+                    width="100%"
+                    height="100%"
+                    src={dashboard_video_url}
+                    title="SIMPEL Kuliah Demo Video"
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                    className="rounded-xl"
+                  ></iframe>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-[#2C2C2C] text-white">
+                    <div className="text-center p-6">
+                      <Play className="h-12 w-12 mx-auto mb-4 text-[#DAA06D]" />
+                      <p className="text-sm text-[#F0D5B8]">Video tutorial belum diset.</p>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
+              </div>
 
-                <div className="mt-6 text-center">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-2">
-                    {getText('SIMPEL Access Tutorial', 'Tutorial Akses SIMPEL')}
-                  </h4>
-                </div>
-
-                {/* Decorative elements */}
-                <div className="absolute -top-4 -right-4 w-20 h-20 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full opacity-20"></div>
-                <div className="absolute -bottom-6 -left-6 w-32 h-32 bg-gradient-to-br from-green-400 to-green-600 rounded-full opacity-10"></div>
+              <div className="mt-4 text-center">
+                <h4 className="text-base font-semibold text-[#6B3F1D]">
+                  {getText('SIMPEL Access Tutorial', 'Tutorial Akses SIMPEL')}
+                </h4>
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
 
       {/* Quick Actions Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-10 relative z-10">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
           {quickActions.map((action, index) => {
             const Icon = action.icon;
             return (
               <button
                 key={index}
                 onClick={() => navigate(action.path)}
-                className="group relative bg-white rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 overflow-hidden border border-orange-100"
+                style={{ animationDelay: `${index * 80}ms` }}
+                className="group relative bg-white/75 backdrop-blur-md rounded-2xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1.5 overflow-hidden border border-[#DAA06D]/30 hover:border-[#DAA06D] animate-fade-in-up"
               >
-                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                  <Icon className="w-24 h-24 text-orange-500" />
+                <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-15 transition-opacity">
+                  <Icon className="w-24 h-24 text-[#DAA06D]" />
                 </div>
                 <div className="relative z-10 flex flex-col items-center text-center">
-                  <div className="p-4 rounded-xl bg-orange-50 text-orange-600 mb-4 group-hover:scale-110 transition-transform duration-300">
-                    <Icon className="w-8 h-8" />
+                  <div className="p-4 rounded-xl bg-[#FAF3EA] text-[#8C5830] border border-[#DAA06D]/30 mb-4 group-hover:scale-110 group-hover:bg-[#8C5830] group-hover:text-white transition-all duration-300">
+                    <Icon className="w-7 h-7" />
                   </div>
-                  <h3 className="text-lg font-bold text-gray-900 mb-2">{action.label}</h3>
-                  <p className="text-sm text-gray-500">{action.description}</p>
+                  <h3 className="text-base sm:text-lg font-bold text-[#2C2C2C] mb-1.5">{action.label}</h3>
+                  <p className="text-xs sm:text-sm text-stone-500">{action.description}</p>
                 </div>
               </button>
             );
@@ -830,7 +865,107 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
+          50% { transform: translateY(-14px); }
+        }
+
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(18px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-fade-in-up {
+          animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes waterPool {
+          0%, 100% {
+            transform: scale(1) translate(0px, 0px);
+            opacity: 0.75;
+          }
+          50% {
+            transform: scale(1.04) translate(8px, -6px);
+            opacity: 1;
+          }
+        }
+
+        .animate-water-pool {
+          animation: waterPool 9s ease-in-out infinite;
+        }
+
+        @keyframes waterRipple {
+          0% {
+            width: 12px;
+            height: 12px;
+            opacity: 0.65;
+            border-width: 2px;
+          }
+          100% {
+            width: 240px;
+            height: 240px;
+            opacity: 0;
+            border-width: 1px;
+          }
+        }
+
+        .water-ripple-ring {
+          position: absolute;
+          transform: translate(-50%, -50%);
+          border-radius: 9999px;
+          border-style: solid;
+          border-color: rgba(218, 160, 109, 0.55);
+          box-shadow: 0 0 18px rgba(255, 255, 255, 0.45) inset;
+          animation: waterRipple 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes waveGlide {
+          0% { transform: translateX(0); }
+          50% { transform: translateX(-25%); }
+          100% { transform: translateX(0); }
+        }
+
+        @keyframes waveGlideReverse {
+          0% { transform: translateX(-25%); }
+          50% { transform: translateX(0); }
+          100% { transform: translateX(-25%); }
+        }
+
+        .animate-wave-slow {
+          animation: waveGlide 14s ease-in-out infinite;
+        }
+
+        .animate-wave-reverse {
+          animation: waveGlideReverse 18s ease-in-out infinite;
+        }
+
+        @keyframes ambientRipple {
+          0% {
+            width: 24px;
+            height: 24px;
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.45;
+          }
+          100% {
+            width: 280px;
+            height: 280px;
+            opacity: 0;
+          }
+        }
+
+        .ambient-water-ring {
+          position: absolute;
+          transform: translate(-50%, -50%);
+          border-radius: 9999px;
+          border: 1.5px solid rgba(218, 160, 109, 0.42);
+          box-shadow: 0 0 16px rgba(255, 255, 255, 0.35) inset;
+          animation: ambientRipple 4.8s ease-out infinite;
         }
         
         .aspect-w-4 {
@@ -988,36 +1123,39 @@ const ReportsSection: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-24 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-center items-center h-64">
-            <RefreshCw className="h-8 w-8 animate-spin text-blue-600" />
-          </div>
+      <div className="max-w-7xl mx-auto py-12">
+        <div className="flex justify-center items-center h-40">
+          <RefreshCw className="h-8 w-8 animate-spin text-[#8C5830]" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="py-12 sm:py-16 lg:py-24 bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="max-w-7xl mx-auto py-8 sm:py-12 px-4 sm:px-8 lg:px-12">
+      <div>
         {/* Header */}
-        <div className="text-center mb-8 sm:mb-12 lg:mb-16">
-          <div className="inline-flex items-center px-3 sm:px-4 py-2 bg-orange-100 text-orange-700 rounded-full text-xs sm:text-sm font-medium mb-4">
-            <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
-            {getText('Community Reports', 'Laporan Komunitas')}
+        <div className="text-center mb-8 sm:mb-10">
+          <div className="inline-flex items-center justify-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8C5830] mb-3">
+            <span className="w-6 h-[2px] bg-[#DAA06D]" />
+            <span>{getText('Community Reports', 'Laporan Komunitas')}</span>
+            <span className="w-6 h-[2px] bg-[#DAA06D]" />
           </div>
 
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-gray-900 mb-4 sm:mb-6 px-4">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#2C2C2C] mb-2">
             {getText('Recent Issues & Updates', 'Masalah & Pembaruan Terkini')}
           </h2>
         </div>
 
         {/* Mobile-First Responsive Cards */}
-        <div className="bg-white/70 backdrop-blur-lg rounded-2xl sm:rounded-3xl shadow-xl border border-white/20 overflow-hidden">
-          <div className="p-4 sm:p-6 lg:p-8">
-            <div className="space-y-4 sm:space-y-6">
-              {reports.map((report) => {
+        <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-sm border border-[#DAA06D]/25 overflow-hidden">
+          <div className="p-4 sm:p-6">
+            <div className="space-y-4">
+              {reports.length === 0 ? (
+                <div className="py-10 text-center text-stone-500 text-sm">
+                  {getText('No recent issues or updates at the moment.', 'Belum ada laporan masalah atau pembaruan terbaru saat ini.')}
+                </div>
+              ) : reports.map((report) => {
                 const CategoryIcon = getCategoryIcon(report.category);
                 return (
                   <div

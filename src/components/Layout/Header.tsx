@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Menu,
   Bell,
@@ -166,34 +166,34 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
   }, [showNotificationsDropdown, showUserDropdown, showLanguageDropdown]);
 
   return (
-    <header className="bg-white border-b border-gray-200 shadow-sm">
+    <header className="bg-gradient-to-r from-[#FAF3EA]/95 via-[#F5E7D6]/95 to-[#F0D5B8]/90 backdrop-blur-md border-b border-[#DAA06D]/35 shadow-sm z-30">
       <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
 
-        {/* Left Section */}
-        <div className="flex items-center space-x-4">
+        {/* Left Section - Mobile Menu & Brand (hidden on desktop since Sidebar displays brand) */}
+        <div className="flex items-center space-x-3">
           <button
             onClick={onMenuClick}
-            className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 lg:hidden"
+            className="p-2 rounded-xl text-[#2C2C2C] hover:bg-[#F0D5B8]/40 lg:hidden transition-colors"
             aria-label="Toggle menu"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-3 lg:hidden">
             <div className="flex items-center justify-center overflow-hidden">
               {system_logo ? (
-                <img src={system_logo} alt="Logo" className="h-9 w-9 sm:h-10 sm:w-10 object-contain" />
+                <img src={system_logo} alt="Logo" className="h-9 w-9 object-contain" />
               ) : (
-                <div className="p-2 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center overflow-hidden">
-                  <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                <div className="p-2 bg-gradient-to-r from-[#DAA06D] to-[#C28650] rounded-lg flex items-center justify-center overflow-hidden">
+                  <Sparkles className="h-5 w-5 text-white" />
                 </div>
               )}
             </div>
             <div className="hidden sm:block">
-              <h1 className="text-lg sm:text-xl font-bold text-blue-600">
+              <h1 className="text-base font-bold text-[#2C2C2C] leading-tight">
                 {system_name}
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600">
+              <p className="text-xs text-stone-500">
                 {system_description || getText('Smart Campus Management', 'Sistem Manajemen Kampus Cerdas')}
               </p>
             </div>
@@ -210,7 +210,7 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
                 setShowNotificationsDropdown(false);
                 setShowUserDropdown(false);
               }}
-              className="flex items-center p-2 rounded-lg hover:bg-gray-100 border border-gray-200"
+              className="flex items-center p-2 rounded-lg bg-white/60 hover:bg-white/90 border border-[#DAA06D]/35"
             >
               <Globe className="h-4 w-4 text-gray-500" />
               <span className="ml-1 text-sm">{getLanguageFlag(currentLanguage)}</span>
@@ -219,7 +219,7 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
             {showLanguageDropdown && (
               <div className="absolute top-full right-0 mt-2 w-40 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
                 <div className="p-1">
-                  {(['en', 'id'] as const).map((lang) => (
+                  {(['id', 'en'] as const).map((lang) => (
                     <button
                       key={lang}
                       onClick={() => changeLanguage(lang)}
@@ -246,18 +246,18 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
                 setShowNotificationsDropdown(false);
                 setShowUserDropdown(false);
               }}
-              className="flex items-center space-x-3 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100"
+              className="flex items-center space-x-3 px-4 py-2 bg-white/65 border border-[#DAA06D]/35 rounded-xl hover:bg-white/90 transition-colors"
             >
-              <Globe className="h-4 w-4 text-gray-500" />
+              <Globe className="h-4 w-4 text-[#8C5830]" />
               <span className="text-base">{getLanguageFlag(currentLanguage)}</span>
-              <span className="text-sm font-medium text-gray-700">{getLanguageLabel(currentLanguage)}</span>
-              <ChevronDown className="h-4 w-4 text-gray-400" />
+              <span className="text-sm font-medium text-[#2C2C2C]">{getLanguageLabel(currentLanguage)}</span>
+              <ChevronDown className="h-4 w-4 text-[#8C5830]/70" />
             </button>
 
             {showLanguageDropdown && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
                 <div className="p-1">
-                  {(['en', 'id'] as const).map((lang) => (
+                  {(['id', 'en'] as const).map((lang) => (
                     <button
                       key={lang}
                       onClick={() => changeLanguage(lang)}
@@ -280,11 +280,11 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
         {/* Right Section */}
         <div className="flex items-center space-x-2 sm:space-x-3">
           {/* Time Display */}
-          <div className="hidden xl:flex items-center space-x-2 px-3 py-2 bg-gray-50 rounded-lg border border-gray-200">
-            <Clock className="h-4 w-4 text-gray-500" />
+          <div className="hidden xl:flex items-center space-x-2 px-3 py-2 bg-white/65 rounded-xl border border-[#DAA06D]/35">
+            <Clock className="h-4 w-4 text-[#8C5830]" />
             <div className="text-right">
-              <div className="text-sm font-bold text-gray-800">{formatTime(currentTime)}</div>
-              <div className="text-xs text-gray-500">{formatDate(currentTime).split(',')[0]}</div>
+              <div className="text-sm font-bold text-[#2C2C2C]">{formatTime(currentTime)}</div>
+              <div className="text-xs text-[#6B3F1D]/80">{formatDate(currentTime).split(',')[0]}</div>
             </div>
           </div>
 
@@ -293,7 +293,7 @@ const Header: React.FC<HeaderProps> = ({ user, onMenuClick, onSignOut, onSignIn 
               {/* Notifications - Visible for all logged users */}
               <div className="relative" data-dropdown>
                 <button
-                  className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
+                  className="relative p-2 text-[#2C2C2C] hover:bg-white/75 rounded-xl border border-transparent hover:border-[#DAA06D]/30 transition-colors"
                   onClick={() => {
                     setShowNotificationsDropdown(!showNotificationsDropdown);
                     setShowUserDropdown(false);

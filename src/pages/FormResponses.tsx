@@ -432,18 +432,18 @@ const FormResponses: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <RefreshCw className="h-8 w-8 animate-spin text-blue-600" />
+            <div className="w-full bg-transparent py-24 flex items-center justify-center">
+                <RefreshCw className="h-8 w-8 animate-spin text-[#8C5830]" />
             </div>
         );
     }
 
     if (!form) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+            <div className="w-full bg-transparent py-24 flex items-center justify-center">
                 <div className="text-center">
-                    <FileText className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-                    <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                    <FileText className="h-16 w-16 text-[#DAA06D]/60 mx-auto mb-4" />
+                    <h2 className="text-xl font-semibold text-[#2C2C2C] mb-2">
                         {getText('Form Not Found', 'Formulir Tidak Ditemukan')}
                     </h2>
                 </div>
@@ -454,20 +454,20 @@ const FormResponses: React.FC = () => {
     const displayFields = fields.filter(f => !['header', 'paragraph'].includes(f.field_type)).slice(0, 5);
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-4 sm:p-6 lg:p-8">
-            <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div className="w-full bg-transparent">
+            <div className="max-w-7xl mx-auto space-y-6">
+                {/* Header Card */}
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-center space-x-4">
                         <button
                             onClick={() => navigate('/forms')}
-                            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-white rounded-lg"
+                            className="p-2.5 text-white/90 hover:text-white bg-white/15 hover:bg-white/25 rounded-xl border border-white/20 transition-colors"
                         >
                             <ArrowLeft className="h-5 w-5" />
                         </button>
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">{form.title}</h1>
-                            <p className="text-gray-600">
+                            <h1 className="text-2xl font-bold text-white">{form.title}</h1>
+                            <p className="text-[#FAF3EA]/90 text-sm mt-0.5">
                                 {totalCount} {getText('responses', 'respons')}
                             </p>
                         </div>
@@ -476,7 +476,7 @@ const FormResponses: React.FC = () => {
                     <div className="flex items-center space-x-2">
                         <button
                             onClick={exportToCSV}
-                            className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                            className="flex items-center space-x-2 px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 shadow-sm font-medium"
                         >
                             <FileDown className="h-5 w-5" />
                             <span>CSV</span>
@@ -484,7 +484,7 @@ const FormResponses: React.FC = () => {
                         <button
                             onClick={exportToPDF}
                             disabled={exporting}
-                            className="flex items-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+                            className="flex items-center space-x-2 px-4 py-2 bg-rose-600 text-white rounded-xl hover:bg-rose-700 disabled:opacity-50 shadow-sm font-medium"
                         >
                             {exporting ? <RefreshCw className="h-5 w-5 animate-spin" /> : <Printer className="h-5 w-5" />}
                             <span>PDF</span>

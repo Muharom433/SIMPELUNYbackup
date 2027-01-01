@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { chunkedFetch } from '../lib/queryUtils';
 import { Package, MapPin, FileText, Send, User, Building, Phone, AlertTriangle, ChevronLeft } from 'lucide-react';
@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import CreatableSelect from 'react-select/creatable';
 import Select from 'react-select';
 import { useNavigate } from 'react-router-dom';
+import VokasiBackground from '../components/Layout/VokasiBackground';
 
 interface ItemMutationFormProps {
   /** Called after a successful save. If provided, renders in "modal" mode (no page wrapper). */
@@ -965,10 +966,10 @@ NOTIFY pgrst, 'reload schema';`;
   // Standalone page mode — wrap in full page layout
   if (!isModal) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col py-12 sm:px-6 lg:px-8">
+      <VokasiBackground className="flex flex-col py-12 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
           <div className="flex justify-center">
-            <div className="bg-blue-600 p-3 rounded-full">
+            <div className="bg-gradient-to-br from-[#8C5830] to-[#B47A4B] p-3 rounded-2xl shadow-md">
               <Package className="h-8 w-8 text-white" />
             </div>
           </div>
@@ -982,7 +983,7 @@ NOTIFY pgrst, 'reload schema';`;
         <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-xl">
           {formContent}
         </div>
-      </div>
+      </VokasiBackground>
     );
   }
 

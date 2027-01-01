@@ -6,6 +6,7 @@ import { id as localeId } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import { Html5Qrcode } from 'html5-qrcode';
 import SignatureCanvas from '../components/SignatureCanvas';
+import VokasiBackground from '../components/Layout/VokasiBackground';
 
 // ==================== KONFIGURASI PRESENSI ====================
 // Jika true, presensi tetap bisa dilakukan meski di luar lokasi (hanya warning)
@@ -1333,41 +1334,39 @@ const DosenPresensi: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 pb-20">
-            {/* Header */}
-            <div className="bg-white/95 backdrop-blur-md border-b border-gray-100 sticky top-0 z-20">
-                <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
+        <VokasiBackground className="pb-12">
+            <div className="max-w-7xl mx-auto space-y-6">
+                {/* Header Card */}
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl shadow-lg shadow-blue-500/20">
-                                <Clock className="h-6 w-6 text-white" />
+                        <div className="flex items-center gap-4">
+                            <div className="p-3 bg-white/15 backdrop-blur-sm rounded-2xl border border-white/20 shadow-sm">
+                                <Clock className="h-7 w-7 text-white" />
                             </div>
                             <div>
-                                <h1 className="text-xl font-bold text-gray-900 tracking-tight">Presensi Dosen</h1>
-                                <p className="text-xs font-medium text-gray-500">{format(currentTime, 'EEEE, d MMMM yyyy', { locale: localeId })}</p>
+                                <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Presensi Dosen</h1>
+                                <p className="text-xs sm:text-sm font-medium text-[#FAF3EA]/90 mt-0.5">{format(currentTime, 'EEEE, d MMMM yyyy', { locale: localeId })}</p>
                             </div>
                         </div>
-                        <div className="text-right">
-                            <div className="text-2xl font-bold text-blue-600 tracking-tight">{format(currentTime, 'HH:mm')}</div>
-                            <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">WIB</div>
+                        <div className="px-4 py-2 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl text-right">
+                            <div className="text-2xl font-bold text-white tracking-tight">{format(currentTime, 'HH:mm')}</div>
+                            <div className="text-[10px] font-bold text-[#FAF3EA]/90 uppercase tracking-widest">WIB</div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
                 {/* Tabs */}
-                <div className="flex bg-white rounded-xl p-1 shadow-sm border border-gray-100 mb-6 max-w-md mx-auto sm:max-w-none sm:justify-start">
+                <div className="flex bg-white/85 backdrop-blur-md rounded-2xl p-1.5 shadow-sm border border-[#DAA06D]/30 max-w-md mx-auto sm:max-w-none sm:justify-start gap-1">
                     <button
                         onClick={() => setActiveTab('presensi')}
-                        className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${activeTab === 'presensi' ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-50'}`}
+                        className={`flex-1 py-3 px-4 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${activeTab === 'presensi' ? 'bg-gradient-to-r from-[#8C5830] to-[#B47A4B] text-white shadow-md' : 'text-[#6B3F1D] hover:bg-[#FAF3EA]'}`}
                     >
                         <Camera className="w-4 h-4" />
                         Presensi Transport Dosen
                     </button>
                     <button
                         onClick={() => setActiveTab('uny')}
-                        className={`flex-1 py-3 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${activeTab === 'uny' ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-50'}`}
+                        className={`flex-1 py-3 px-4 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${activeTab === 'uny' ? 'bg-gradient-to-r from-[#8C5830] to-[#B47A4B] text-white shadow-md' : 'text-[#6B3F1D] hover:bg-[#FAF3EA]'}`}
                     >
                         <ExternalLink className="w-4 h-4" />
                         Presensi Wajah
@@ -1376,7 +1375,7 @@ const DosenPresensi: React.FC = () => {
             </div>
 
             {/* Content */}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+            <div className="max-w-7xl mx-auto mt-6 pb-12">
                 {activeTab === 'presensi' && !scannedRoomId ? (
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center animate-fadeIn">
                         <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -2216,7 +2215,7 @@ const DosenPresensi: React.FC = () => {
             }
 
 
-        </div >
+        </VokasiBackground>
     );
 };
 

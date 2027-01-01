@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import { useLanguage } from '../contexts/LanguageContext';
+import Pagination from '../components/UI/Pagination';
 
 // ===== TYPE DEFINITIONS =====
 interface Room {
@@ -305,6 +306,9 @@ const ValidationQueue: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'room' | 'equipment'>('room');
     const [checkouts, setCheckouts] = useState<CheckoutWithDetails[]>([]);
     const [loading, setLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [totalCount, setTotalCount] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCheckout, setSelectedCheckout] = useState<CheckoutWithDetails | null>(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
@@ -473,10 +477,19 @@ const ValidationQueue: React.FC = () => {
         return items;
     }, [allEquipment]);
 
+    // Reset halaman ke 1 saat tab / filter berubah
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [activeTab, statusFilter, searchTerm]);
+
     // ⭐⭐ FETCH CHECKOUTS - LANGSUNG FETCH CHECKOUT_ITEMS
     const fetchCheckouts = useCallback(async () => {
         try {
             setLoading(true);
+            const hasSearch = searchTerm.trim().length > 0;
+            const from = (currentPage - 1) * pageSize;
+            const to = from + pageSize - 1;
+            let fetchedTotalCount = 0;
 
 
 
@@ -491,7 +504,7 @@ const ValidationQueue: React.FC = () => {
                 let query = supabase
                     .from('checkouts')
                     .select(`
-                        *,
+                        id, booking_id, lendingTool_id, room_id, user_id, type, status, checkout_date, expected_return_date, actual_return_date, created_at,
                         user:users!checkouts_user_id_fkey(
                             id, full_name, identity_number, phone_number, email
                         ),
@@ -514,16 +527,28 @@ const ValidationQueue: React.FC = () => {
                     `)
                     .eq('type', 'room');
 
+                let countQuery = supabase
+                    .from('checkouts')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('type', 'room');
+
                 if (statusFilter !== 'all') {
                     query = query.eq('status', statusFilter);
+                    countQuery = countQuery.eq('status', statusFilter);
                 }
 
                 query = query.order('created_at', { ascending: false });
+                if (hasSearch || isLaboratory) {
+                    query = query.limit(200);
+                } else {
+                    query = query.range(from, to);
+                }
 
-                const { data, error } = await query;
+                const [{ data, error }, { count }] = await Promise.all([query, countQuery]);
                 if (error) {
                     throw error;
                 }
+                fetchedTotalCount = count || 0;
 
 
 
@@ -583,7 +608,7 @@ const ValidationQueue: React.FC = () => {
                 let query = supabase
                     .from('checkouts')
                     .select(`
-                        *,
+                        id, booking_id, lendingTool_id, room_id, user_id, type, status, checkout_date, expected_return_date, actual_return_date, created_at,
                         user:users!checkouts_user_id_fkey(
                             id, full_name, identity_number, phone_number, email
                         ),
@@ -602,16 +627,28 @@ const ValidationQueue: React.FC = () => {
                     `)
                     .eq('type', 'things');
 
+                let countQuery = supabase
+                    .from('checkouts')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('type', 'things');
+
                 if (statusFilter !== 'all') {
                     query = query.eq('status', statusFilter);
+                    countQuery = countQuery.eq('status', statusFilter);
                 }
 
                 query = query.order('created_at', { ascending: false });
+                if (hasSearch || isLaboratory) {
+                    query = query.limit(200);
+                } else {
+                    query = query.range(from, to);
+                }
 
-                const { data, error } = await query;
+                const [{ data, error }, { count }] = await Promise.all([query, countQuery]);
                 if (error) {
                     throw error;
                 }
+                fetchedTotalCount = count || 0;
 
 
 
@@ -696,13 +733,16 @@ const ValidationQueue: React.FC = () => {
             );
 
             setCheckouts(enhancedData);
+            setTotalCount(
+                hasSearch || isLaboratory ? enhancedData.length : fetchedTotalCount
+            );
 
         } catch (error: any) {
             toast.error(`Gagal memuat data: ${error.message}`);
         } finally {
             setLoading(false);
         }
-    }, [activeTab, statusFilter, profile]);
+    }, [activeTab, statusFilter, profile, currentPage, pageSize, searchTerm]);
 
     // ===== GET DISPLAY ROOM NAME =====
     const getDisplayRoomName = (checkout: CheckoutWithDetails): string => {
@@ -1033,13 +1073,10 @@ const ValidationQueue: React.FC = () => {
     // ===== EFFECTS =====
     useEffect(() => {
         if (profile) {
-            // ⚠️ await fetchAllEquipment terlebih dahulu agar cache equipment
-            // sudah terisi sebelum fetchCheckouts & buildVerificationItems dijalankan.
-            // Tanpa ini, di production (koneksi lambat) terjadi race condition:
-            // allEquipment masih [] saat modal dibuka → nama tampil sebagai raw UUID.
-            fetchAllEquipment().then(() => {
-                fetchCheckouts();
-            });
+            if (allEquipment.length === 0) {
+                fetchAllEquipment();
+            }
+            fetchCheckouts();
         }
     }, [profile, fetchCheckouts]);
 
@@ -1099,7 +1136,7 @@ const ValidationQueue: React.FC = () => {
     return (
         <div className="space-y-6">
             {/* HEADER */}
-            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl p-6 text-white">
+            <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold flex items-center space-x-3">
@@ -1324,6 +1361,20 @@ const ValidationQueue: React.FC = () => {
                 )}
             </div>
 
+            {!searchTerm.trim() && profile?.role !== 'laboratory' && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalItems={totalCount}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={(newSize) => {
+                        setPageSize(newSize);
+                        setCurrentPage(1);
+                    }}
+                    loading={loading}
+                />
+            )}
+
             {/* VERIFICATION MODAL */}
             {
                 showDetailModal && selectedCheckout && (
@@ -1450,7 +1501,7 @@ const ValidationQueue: React.FC = () => {
                                                     </div>
 
                                                     {/* Quantity Grid */}
-                                                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+                                                    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 mb-4">
                                                         <div className="text-center p-2 bg-blue-50 rounded-lg">
                                                             <div className="text-lg font-bold text-blue-600">{item.borrowed_quantity}</div>
                                                             <div className="text-xs text-blue-700">Dipinjam</div>

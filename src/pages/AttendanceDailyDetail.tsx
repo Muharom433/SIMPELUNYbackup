@@ -1,9 +1,10 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { User, Calendar, Clock, BookOpen, GraduationCap, MapPin, FileSignature, Camera, Loader2, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import VokasiBackground from '../components/Layout/VokasiBackground';
 
 interface AttendanceDetail {
     id: string;
@@ -160,53 +161,53 @@ const AttendanceDailyDetail: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex items-center justify-center">
+            <VokasiBackground className="flex items-center justify-center">
                 <div className="text-center">
-                    <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-                    <p className="text-gray-600 font-medium">Memuat data presensi...</p>
+                    <Loader2 className="w-12 h-12 text-[#8C5830] animate-spin mx-auto mb-4" />
+                    <p className="text-gray-700 font-medium">Memuat data presensi...</p>
                 </div>
-            </div>
+            </VokasiBackground>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
+            <VokasiBackground className="flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl shadow-xl p-8 max-w-md w-full text-center border border-[#DAA06D]/30">
                     <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                         <AlertCircle className="w-8 h-8 text-red-600" />
                     </div>
                     <h2 className="text-xl font-bold text-gray-800 mb-2">Terjadi Kesalahan</h2>
                     <p className="text-gray-600">{error}</p>
                 </div>
-            </div>
+            </VokasiBackground>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 py-8 px-4">
+        <VokasiBackground className="py-8 px-4">
             <div className="max-w-6xl mx-auto">
                 {/* Header */}
-                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 mb-6">
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl shadow-lg p-6 mb-6 text-white">
                     <div className="flex items-center justify-center mb-4">
-                        <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                        <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg">
                             <GraduationCap className="w-8 h-8 text-white" />
                         </div>
                     </div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-center text-gray-800 mb-2">
+                    <h1 className="text-2xl md:text-3xl font-bold text-center text-white mb-2">
                         Daftar Hadir Dosen {typeParam === 'homebase' ? '(Home Base)' : typeParam === 'non_homebase' ? '(Non Home Base)' : ''}
                     </h1>
-                    <h2 className="text-lg font-semibold text-center text-blue-600 mb-1">
+                    <h2 className="text-lg font-semibold text-center text-amber-100 mb-1">
                         Fakultas Vokasi
                     </h2>
-                    <p className="text-sm text-gray-500 text-center">
+                    <p className="text-sm text-white/80 text-center">
                         Semester Genap Tahun 2025/2026
                     </p>
 
                     {selectedDate && (
-                        <div className="mt-4 flex items-center justify-center gap-4 text-gray-600">
+                        <div className="mt-4 flex items-center justify-center gap-4 text-white/95">
                             <div className="flex items-center gap-2">
-                                <Calendar className="w-5 h-5 text-blue-500" />
+                                <Calendar className="w-5 h-5 text-amber-200" />
                                 <span className="font-medium">
                                     {format(new Date(selectedDate), 'EEEE, d MMMM yyyy', { locale: localeId })}
                                 </span>
@@ -215,7 +216,7 @@ const AttendanceDailyDetail: React.FC = () => {
                     )}
 
                     <div className="mt-4 text-center">
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-full text-sm font-medium">
+                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm text-white rounded-full text-sm font-medium border border-white/25">
                             <User className="w-4 h-4" />
                             Total: {records.length} Dosen Hadir
                         </span>
@@ -392,7 +393,7 @@ const AttendanceDailyDetail: React.FC = () => {
                     </p>
                 </div>
             </div>
-        </div>
+        </VokasiBackground>
     );
 };
 

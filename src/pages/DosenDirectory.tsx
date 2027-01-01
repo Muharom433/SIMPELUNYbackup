@@ -1,6 +1,7 @@
-﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, User, Users, GraduationCap, ChevronDown, X, Building2, SlidersHorizontal, MapPin, Image as ImageIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import VokasiBackground from '../components/Layout/VokasiBackground';
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 interface Department {
@@ -607,17 +608,17 @@ const DosenDirectory: React.FC = () => {
   const selectedProdiName = selectedProdi !== 'all' ? (allStudyPrograms.find(sp => sp.id === selectedProdi)?.name || '') : null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/30 to-teal-50/50">
+    <VokasiBackground className="p-0 sm:p-0 lg:p-0">
 
       {/* ── Sticky Header ───────────────────────────────────────────────────── */}
-      <div className={`bg-white/90 backdrop-blur-md border-b border-gray-100 sticky top-0 z-20 transition-transform duration-300 shadow-sm ${showNavbar ? 'translate-y-0' : '-translate-y-full'}`}>
+      <div className={`bg-white/90 backdrop-blur-md border-b border-[#DAA06D]/30 sticky top-0 z-20 transition-transform duration-300 shadow-sm ${showNavbar ? 'translate-y-0' : '-translate-y-full'}`}>
         <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex flex-col gap-3">
 
             {/* Title + Search row */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-xl shadow-md">
+                <div className="p-2 bg-gradient-to-br from-[#8C5830] to-[#B47A4B] rounded-xl shadow-md">
                   <GraduationCap className="w-5 h-5 text-white" />
                 </div>
                 <div>
@@ -891,10 +892,10 @@ const DosenDirectory: React.FC = () => {
         </div>
       )}
 
-      <div className="py-8 text-center text-sm text-gray-400">
+      <div className="py-8 text-center text-sm text-gray-500">
         SIMPEL Kuliah © {new Date().getFullYear()}
       </div>
-    </div>
+    </VokasiBackground>
   );
 };
 

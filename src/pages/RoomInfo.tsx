@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Building, Search, Eye, Users, MapPin, CheckCircle, AlertCircle, Clock, RefreshCw, X, List, Grid, Loader2, Hash, DoorClosed, Calendar as CalendarIcon, Wrench, ChevronDown, GraduationCap, UserCheck, AlertTriangle, Filter, ChevronUp, FileText, Warehouse, Package, Layers, Tag, Box, ScanBarcode, Camera, Info, ExternalLink, Maximize2, Archive, MapPinned
 } from 'lucide-react';
@@ -1188,34 +1189,31 @@ const RoomInfo: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
-            {/* Header */}
-            <div className="bg-white/80 backdrop-blur-sm border-b border-white/20 sticky top-0 z-30">
-                <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6">
+        <div className="w-full bg-transparent">
+            <div className="max-w-[1600px] mx-auto space-y-6">
+                {/* Header Card */}
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-4">
-                            <div className="p-3 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
-                                <Info className="h-8 w-8 text-white" />
+                            <div className="p-3 bg-white/15 backdrop-blur-sm rounded-2xl border border-white/20 shadow-sm">
+                                <Info className="h-7 w-7 text-white" />
                             </div>
                             <div>
-                                <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                                <h1 className="text-2xl sm:text-3xl font-bold text-white">
                                     {getText('Facilities & Infrastructure Info', 'Informasi Sarana Prasarana')}
                                 </h1>
-                                <p className="text-gray-600 mt-1 text-sm max-w-2xl">
+                                <p className="text-[#FAF3EA]/90 mt-0.5 text-sm max-w-2xl">
                                     {getText('View room details, capacity, facilities, equipment inventory, and daily schedule info.', 'Lihat informasi ruangan, kapasitas, fasilitas, inventaris alat, serta jadwal penggunaan ruangan harian.')}
                                 </p>
                             </div>
                         </div>
                         <div className="hidden md:block">
-                            <div className="px-4 py-2 bg-blue-100 rounded-xl text-xs font-bold uppercase tracking-widest text-blue-700">
+                            <div className="px-4 py-2 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl text-xs font-bold uppercase tracking-widest text-white">
                                 {getText('Public Access', 'Akses Publik')}
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-8 space-y-6">
 
                 {/* Tab Navigation */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-1.5 flex gap-2 w-full">
@@ -2183,18 +2181,18 @@ const RoomInfo: React.FC = () => {
                 )}
 
                 {/* Room Details Modal */}
-                {showRoomDetail && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] p-4">
+                {showRoomDetail && createPortal(
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999] p-4">
                         <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[92vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
                             {/* Header */}
-                            <div className="p-6 border-b border-gray-100 flex items-center justify-between flex-shrink-0 bg-gradient-to-r from-blue-55 to-indigo-50">
+                            <div className="p-6 border-b border-[#DAA06D]/30 flex items-center justify-between flex-shrink-0 bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white">
                                 <div>
-                                    <h2 className="text-2xl font-extrabold text-gray-900">{showRoomDetail.name}</h2>
-                                    <p className="text-xs text-gray-500 font-mono tracking-widest uppercase mt-0.5">{showRoomDetail.code}</p>
+                                    <h2 className="text-2xl font-extrabold text-white">{showRoomDetail.name}</h2>
+                                    <p className="text-xs text-[#FAF3EA]/90 font-mono tracking-widest uppercase mt-0.5">{showRoomDetail.code}</p>
                                 </div>
                                 <button
                                     onClick={() => setShowRoomDetail(null)}
-                                    className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-all"
+                                    className="p-2 text-white/80 hover:text-white hover:bg-white/15 rounded-xl transition-all"
                                 >
                                     <X className="h-6 w-6" />
                                 </button>
@@ -2345,7 +2343,8 @@ const RoomInfo: React.FC = () => {
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </div>,
+                    document.body
                 )}
 
                 {/* Barcode Scanner Modal */}

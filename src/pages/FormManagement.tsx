@@ -264,13 +264,13 @@ const FormManagement: React.FC = () => {
 
     if (!hasAccess) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+            <div className="w-full bg-transparent py-24 flex items-center justify-center">
                 <div className="text-center">
-                    <FileText className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                    <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                    <FileText className="h-16 w-16 text-[#DAA06D]/60 mx-auto mb-4" />
+                    <h2 className="text-xl font-semibold text-[#2C2C2C] mb-2">
                         {getText('Access Denied', 'Akses Ditolak')}
                     </h2>
-                    <p className="text-gray-600">
+                    <p className="text-stone-600">
                         {getText(
                             'You do not have permission to access this page.',
                             'Anda tidak memiliki izin untuk mengakses halaman ini.'
@@ -282,23 +282,27 @@ const FormManagement: React.FC = () => {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-4 sm:p-6 lg:p-8">
+        <div className="w-full bg-transparent">
             <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-                    <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center">
-                            <FileText className="h-8 w-8 mr-3 text-blue-600" />
-                            {getText('Form Management', 'Manajemen Formulir')}
-                        </h1>
-                        <p className="text-gray-600 mt-1">
-                            {getText('Create and manage dynamic forms', 'Buat dan kelola formulir dinamis')}
-                        </p>
+                {/* Header Card */}
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] text-white border border-[#DAA06D]/40 rounded-3xl shadow-lg px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                    <div className="flex items-center space-x-4">
+                        <div className="p-3 bg-white/15 backdrop-blur-sm rounded-2xl border border-white/20 shadow-sm">
+                            <FileText className="h-7 w-7 text-white" />
+                        </div>
+                        <div>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                                {getText('Form Management', 'Manajemen Formulir')}
+                            </h1>
+                            <p className="text-[#FAF3EA]/90 text-sm mt-0.5">
+                                {getText('Create and manage dynamic forms', 'Buat dan kelola formulir dinamis')}
+                            </p>
+                        </div>
                     </div>
 
                     <button
                         onClick={() => navigate('/form-builder')}
-                        className="flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl"
+                        className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl transition-all duration-200 shadow-sm font-semibold"
                     >
                         <Plus className="h-5 w-5" />
                         <span>{getText('Create Form', 'Buat Formulir')}</span>

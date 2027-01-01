@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,6 +12,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { useSystemBranding } from '../../contexts/SystemSettingsContext';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import VokasiBackground from '../Layout/VokasiBackground';
 
 const signInSchema = z.object({
   username: z.string().min(3, 'Username must be at least 3 characters'),
@@ -86,22 +87,15 @@ const AuthForm: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-blue-300/20 rounded-full mix-blend-multiply filter blur-3xl animate-blob"></div>
-        <div className="absolute top-40 right-10 w-72 h-72 bg-purple-300/20 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-1/2 w-72 h-72 bg-indigo-300/20 rounded-full mix-blend-multiply filter blur-3xl animate-blob animation-delay-4000"></div>
-      </div>
-
+    <VokasiBackground className="flex items-center justify-center p-4">
       {/* Language Switcher */}
       <div className="absolute top-6 right-6 z-20">
         <button
           onClick={() => setLanguage(currentLanguage === 'en' ? 'id' : 'en')}
-          className="flex items-center space-x-2 px-4 py-2 bg-white rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 border-2 border-blue-200 hover:border-blue-400 hover:scale-105"
+          className="flex items-center space-x-2 px-4 py-2 bg-white/95 backdrop-blur-sm rounded-full shadow-md hover:shadow-lg transition-all duration-200 border border-[#DAA06D]/45 hover:border-[#8C5830]"
         >
-          <Globe className="h-4 w-4 text-blue-600" />
-          <span className="text-sm font-semibold text-gray-800">
+          <Globe className="h-4 w-4 text-[#8C5830]" />
+          <span className="text-sm font-semibold text-[#6B3F1D]">
             {currentLanguage === 'en' ? '🇮🇩 ID' : '🇬🇧 EN'}
           </span>
         </button>
@@ -111,67 +105,61 @@ const AuthForm: React.FC = () => {
       <div className="absolute top-6 left-6 z-20">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center space-x-2 px-4 py-2 bg-white rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 border-2 border-blue-200 hover:border-blue-400 hover:scale-105"
+          className="flex items-center space-x-2 px-4 py-2 bg-white/95 backdrop-blur-sm rounded-full shadow-md hover:shadow-lg transition-all duration-200 border border-[#DAA06D]/45 hover:border-[#8C5830]"
         >
-          <Home className="h-4 w-4 text-blue-600" />
-          <span className="text-sm font-semibold text-gray-800">
+          <Home className="h-4 w-4 text-[#8C5830]" />
+          <span className="text-sm font-semibold text-[#6B3F1D]">
             {getText('Home', 'Beranda')}
           </span>
         </button>
       </div>
 
-      <div className="relative z-10 w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md pt-12 sm:pt-4">
         {/* Header */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           {system_logo ? (
-            <img src={system_logo} alt="Logo" className="h-20 w-20 mx-auto mb-6 object-contain" />
+            <img src={system_logo} alt="Logo" className="h-20 w-20 mx-auto mb-4 object-contain" />
           ) : (
-            <Building className="h-20 w-20 mx-auto mb-6 text-blue-600" />
+            <Building className="h-20 w-20 mx-auto mb-4 text-[#8C5830]" />
           )}
-          <h2 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-2">
+          <h2 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] bg-clip-text text-transparent mb-2">
             {system_name || 'SIMPEL Kuliah'}
           </h2>
-          <p className="mt-2 text-sm text-gray-600 max-w-md mx-auto">
+          <p className="mt-1 text-sm text-[#6B3F1D]/80 max-w-md mx-auto font-medium">
             {getText('Login to access more menu', 'Masuk untuk mengakses menu khusus')}
           </p>
         </div>
 
         {/* Login Information Card */}
         {showLoginInfo && (
-          <div className="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-2xl p-6 border-2 border-emerald-200 shadow-lg relative overflow-hidden mb-6">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-emerald-300/20 to-teal-300/20 rounded-full blur-2xl"></div>
-            <div className="absolute bottom-0 left-0 w-16 h-16 bg-gradient-to-tr from-teal-300/20 to-emerald-300/20 rounded-full blur-xl"></div>
-
+          <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-5 border border-[#DAA06D]/45 shadow-md relative overflow-hidden mb-6">
             <button
               onClick={() => setShowLoginInfo(false)}
-              className="absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-white/50 transition-all duration-200"
+              className="absolute top-3 right-3 p-1 text-gray-400 hover:text-[#6B3F1D] rounded-full hover:bg-[#FAF3EA] transition-all duration-200"
             >
               <X className="h-4 w-4" />
             </button>
 
             <div className="relative z-10">
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="h-10 w-10 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <Lightbulb className="h-5 w-5 text-white" />
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="h-9 w-9 bg-gradient-to-r from-[#8C5830] to-[#B47A4B] rounded-xl flex items-center justify-center shadow-sm">
+                  <Lightbulb className="h-4 w-4 text-white" />
                 </div>
-                <div>
-                  <h3 className="font-bold text-emerald-800 text-lg">
-                    {getText('Attention', 'Pengumuman')}
-                  </h3>
-                </div>
+                <h3 className="font-bold text-[#6B3F1D] text-base">
+                  {getText('Attention', 'Pengumuman')}
+                </h3>
               </div>
 
-              {/* Important Notice - No Login Required */}
-              <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 mb-4">
+              <div className="bg-[#FAF3EA] border border-[#DAA06D]/40 rounded-xl p-3.5">
                 <div className="flex items-start space-x-3">
-                  <div className="h-8 w-8 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <div className="h-7 w-7 bg-[#8C5830] rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
                     <Info className="h-4 w-4 text-white" />
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-bold text-blue-800 mb-2 text-base">
+                    <h4 className="font-bold text-[#6B3F1D] mb-1 text-sm">
                       {getText('No Login Required for Borrowing!', 'Tidak Perlu Login untuk Meminjam!')}
                     </h4>
-                    <p className="text-blue-700 text-sm leading-relaxed">
+                    <p className="text-gray-700 text-xs leading-relaxed">
                       {getText(
                         'You can borrow rooms and equipment without logging in or registering. Simply fill out the available form. Login is only needed to access other menu features.',
                         'Anda dapat meminjam ruangan dan peralatan tanpa perlu login atau register. Cukup isi formulir yang tersedia. Login hanya diperlukan untuk mengakses fitur menu lainnya.'
@@ -180,28 +168,27 @@ const AuthForm: React.FC = () => {
                   </div>
                 </div>
               </div>
-
             </div>
           </div>
         )}
 
         {/* Auth Card */}
-        <div className="bg-white/80 backdrop-blur-sm py-8 px-6 shadow-2xl rounded-3xl border border-white/20 relative">
-          <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-16 h-1 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full"></div>
+        <div className="bg-white/95 backdrop-blur-md py-8 px-6 shadow-xl rounded-3xl border border-[#DAA06D]/35 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#8C5830] via-[#B47A4B] to-[#DAA06D]"></div>
 
           {/* Sign In Form */}
-          <form onSubmit={signInForm.handleSubmit(handleSignIn)} className="space-y-6">
+          <form onSubmit={signInForm.handleSubmit(handleSignIn)} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 {getText('Username', 'Nama Pengguna')}
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <User className="absolute left-3.5 top-1/2 transform -translate-y-1/2 h-5 w-5 text-[#8C5830]/70" />
                 <input
                   {...signInForm.register('username')}
                   type="text"
                   placeholder={getText("Enter your username", "Masukkan nama pengguna Anda")}
-                  className="w-full pl-10 pr-4 py-4 bg-white/70 border border-gray-200/50 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all duration-200 backdrop-blur-sm text-lg"
+                  className="w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-[#B47A4B]/40 focus:border-[#8C5830] transition-all duration-200 text-base"
                 />
               </div>
               {signInForm.formState.errors.username && (
@@ -216,22 +203,22 @@ const AuthForm: React.FC = () => {
                 {getText('Password', 'Kata Sandi')}
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Lock className="absolute left-3.5 top-1/2 transform -translate-y-1/2 h-5 w-5 text-[#8C5830]/70" />
                 <input
                   {...signInForm.register('password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder={getText("Enter your password", "Masukkan kata sandi Anda")}
-                  className="w-full pl-10 pr-12 py-4 bg-white/70 border border-gray-200/50 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all duration-200 backdrop-blur-sm text-lg"
+                  className="w-full pl-11 pr-12 py-3.5 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-[#B47A4B]/40 focus:border-[#8C5830] transition-all duration-200 text-base"
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600 transition-colors" />
+                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-[#6B3F1D] transition-colors" />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600 transition-colors" />
+                    <Eye className="h-5 w-5 text-gray-400 hover:text-[#6B3F1D] transition-colors" />
                   )}
                 </button>
               </div>
@@ -250,12 +237,12 @@ const AuthForm: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="order-2 md:order-1">
                   <div className="relative">
-                    <Shield className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Shield className="absolute left-3.5 top-1/2 transform -translate-y-1/2 h-5 w-5 text-[#8C5830]/70" />
                     <input
                       {...signInForm.register('captcha')}
                       type="text"
                       placeholder={getText("Enter the code", "Masukkan kode")}
-                      className="w-full pl-10 pr-4 py-4 bg-white/70 border border-gray-200/50 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all duration-200 backdrop-blur-sm uppercase tracking-widest text-lg"
+                      className="w-full pl-11 pr-4 py-3.5 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-[#B47A4B]/40 focus:border-[#8C5830] transition-all duration-200 uppercase tracking-widest text-base"
                       maxLength={6}
                     />
                   </div>
@@ -266,16 +253,15 @@ const AuthForm: React.FC = () => {
                   )}
                 </div>
                 <div className="order-1 md:order-2">
-                  <div className="bg-gradient-to-r from-gray-100 to-gray-200 rounded-xl p-4 border-2 border-dashed border-gray-300 relative overflow-hidden h-full flex items-center">
-                    <div className="absolute inset-0 bg-noise opacity-10"></div>
+                  <div className="bg-[#FAF3EA] rounded-xl p-3.5 border-2 border-dashed border-[#DAA06D]/60 relative overflow-hidden h-full flex items-center">
                     <div className="relative z-10 flex items-center justify-between w-full">
-                      <span className="text-2xl font-bold text-gray-700 tracking-widest font-mono select-none">
+                      <span className="text-2xl font-bold text-[#6B3F1D] tracking-widest font-mono select-none">
                         {captchaCode}
                       </span>
                       <button
                         type="button"
                         onClick={generateCaptcha}
-                        className="p-2 text-gray-500 hover:text-gray-700 hover:bg-white/50 rounded-lg transition-all duration-200"
+                        className="p-2 text-[#8C5830] hover:text-[#6B3F1D] hover:bg-white/70 rounded-lg transition-all duration-200"
                         title={getText("Refresh Captcha", "Refresh Captcha")}
                       >
                         <RefreshCw className="h-4 w-4" />
@@ -289,7 +275,7 @@ const AuthForm: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full group relative flex justify-center items-center space-x-3 py-4 px-6 border border-transparent rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-[1.02] disabled:hover:scale-100"
+              className="w-full group relative flex justify-center items-center space-x-3 py-3.5 px-6 border border-transparent rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] hover:from-[#7A4924] hover:to-[#B47A4B] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#8C5830] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl"
             >
               <LogIn className="h-5 w-5" />
               <span>{loading ? getText('Signing In...', 'Masuk...') : getText('Sign In', 'Masuk')}</span>
@@ -300,17 +286,17 @@ const AuthForm: React.FC = () => {
 
         {/* Footer */}
         <div className="mt-8 text-center">
-          <p className="text-xs text-gray-500 mb-2">{getText('Develop by', 'Dikembangkan oleh')}</p>
+          <p className="text-xs text-[#6B3F1D]/70 mb-1.5">{getText('Develop by', 'Dikembangkan oleh')}</p>
           <div className="flex items-center justify-center space-x-2">
-            <Zap className="h-4 w-4 text-blue-500" />
-            <span className="text-sm font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            <Zap className="h-4 w-4 text-[#8C5830]" />
+            <span className="text-sm font-bold text-[#6B3F1D]">
               {developer_name || 'SIMPEL UNY'}
             </span>
           </div>
-          <p className="text-xs text-gray-400 mt-1">{getText('Version', 'Versi')} {system_version || '1.0.0'}</p>
+          <p className="text-xs text-[#6B3F1D]/60 mt-1">{getText('Version', 'Versi')} {system_version || '1.0.0'}</p>
         </div>
       </div>
-    </div>
+    </VokasiBackground>
   );
 };
 

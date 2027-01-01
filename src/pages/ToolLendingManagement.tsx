@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     Wrench, Search, Eye, Trash2, RefreshCw, Download, User, Package,
     AlertCircle, Clock, X, CheckCircle, XCircle, Loader2,
@@ -662,7 +662,7 @@ const ToolLendingManagement: React.FC = () => {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="bg-gradient-to-r from-green-600 to-emerald-600 rounded-xl p-6 text-white">
+            <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold flex items-center space-x-3">
@@ -700,7 +700,7 @@ const ToolLendingManagement: React.FC = () => {
             </div>
 
             {/* Statistics Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+            <div className="flex flex-wrap gap-4">
                 {[
                     {
                         label: getText('Pending', 'Menunggu'),
@@ -733,13 +733,13 @@ const ToolLendingManagement: React.FC = () => {
                         icon: Check
                     }
                 ].map((stat, index) => (
-                    <div key={index} className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-gray-600">{stat.label}</p>
+                    <div key={index} className="flex-1 min-w-[165px] bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-gray-600 truncate">{stat.label}</p>
                                 <p className="text-3xl font-bold text-gray-900">{stat.count}</p>
                             </div>
-                            <div className={`${stat.color} p-3 rounded-xl`}>
+                            <div className={`${stat.color} p-3 rounded-xl flex-shrink-0`}>
                                 <stat.icon className="h-6 w-6 text-white" />
                             </div>
                         </div>
@@ -749,9 +749,9 @@ const ToolLendingManagement: React.FC = () => {
 
             {/* Filters */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
-                    <div className="flex flex-col sm:flex-row gap-4 flex-1">
-                        <div className="relative w-full sm:w-80 lg:w-[350px] shrink-0">
+                <div className="flex flex-wrap gap-4 items-center justify-between">
+                    <div className="flex flex-wrap gap-3 flex-1 min-w-0">
+                        <div className="relative flex-1 min-w-[220px] max-w-md">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
                             <input
                                 type="text"

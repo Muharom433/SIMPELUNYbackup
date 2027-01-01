@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import { format, parseISO, isValid } from 'date-fns';
 import toast from 'react-hot-toast';
 import { wasmNormalizeWaPhone, wasmClientProof } from '../lib/wasm';
+import Pagination from '../components/UI/Pagination';
 
 // ==================== HELPER COMPONENTS ====================
 const PhotoPlaceholder = ({ title, subtitle, isSmall = false }: { title?: string, subtitle?: string, isSmall?: boolean }) => (
@@ -255,6 +256,7 @@ const RoomSearchDropdown: React.FC<RoomSearchDropdownProps> = ({
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const selectedRoom = rooms.find(room => room.id === selectedRoomId);
@@ -368,7 +370,11 @@ const BookingManagement: React.FC = () => {
     // ===== STATE =====
     const [bookings, setBookings] = useState<Booking[]>([]);
     const [loading, setLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [totalCount, setTotalCount] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [dateFilter, setDateFilter] = useState<string>('');
     const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -437,16 +443,30 @@ const BookingManagement: React.FC = () => {
 
     // ===== FETCH BOOKINGS =====
     // Optimized: Select only needed columns to avoid timeout from large data
+    // Debounce pencarian agar tidak menembak query setiap ketikan
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearchTerm(searchTerm), 350);
+        return () => clearTimeout(t);
+    }, [searchTerm]);
+
+    // Reset halaman ke 1 saat filter/pencarian berubah
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [statusFilter, dateFilter, debouncedSearchTerm]);
+
     const fetchBookings = useCallback(async () => {
         try {
             setLoading(true);
+            const hasSearch = debouncedSearchTerm.trim().length > 0;
+            const from = (currentPage - 1) * pageSize;
+            const to = from + pageSize - 1;
 
             let query = supabase
                 .from('bookings')
                 .select(`
                     id, user_id, room_id, start_time, end_time, purpose, sks, class_type, 
                     status, equipment_requested, equipment_quantities, notes, 
-                    created_at, updated_at, user_info, equipment_details, attachments,
+                    created_at, updated_at, user_info,
                     lecture_schedule_id, course_name, course_code, class_group, lecturer_name,
                     user:users!bookings_user_id_fkey(
                         id, full_name, identity_number, phone_number, email, study_program_id,
@@ -459,6 +479,10 @@ const BookingManagement: React.FC = () => {
                 `)
                 .order('created_at', { ascending: false });
 
+            let countQuery = supabase
+                .from('bookings')
+                .select('id', { count: 'exact', head: true });
+
             // Filter bookings based on user role
             if (profile?.role === 'department_admin' && profile.department_id) {
                 query = query.eq('room.department_id', profile.department_id);
@@ -467,15 +491,28 @@ const BookingManagement: React.FC = () => {
 
             if (statusFilter !== 'all') {
                 query = query.eq('status', statusFilter);
+                countQuery = countQuery.eq('status', statusFilter);
             }
 
             if (dateFilter) {
                 const startOfDayUTC = `${dateFilter}T00:00:00+07:00`;
                 const endOfDayUTC = `${dateFilter}T23:59:59+07:00`;
                 query = query.gte('start_time', startOfDayUTC).lte('start_time', endOfDayUTC);
+                countQuery = countQuery.gte('start_time', startOfDayUTC).lte('start_time', endOfDayUTC);
             }
 
-            const { data, error } = await query;
+            if (hasSearch || profile?.role === 'laboratory') {
+                query = query.limit(200);
+            } else {
+                query = query.range(from, to);
+            }
+
+            const [{ data, error }, { count }] = await Promise.all([
+                query,
+                hasSearch || profile?.role === 'laboratory'
+                    ? Promise.resolve({ count: null })
+                    : countQuery,
+            ]);
 
             if (error) throw error;
 
@@ -513,13 +550,18 @@ const BookingManagement: React.FC = () => {
             }
 
             setBookings(filteredData);
+            setTotalCount(
+                profile?.role === 'laboratory' || debouncedSearchTerm.trim().length > 0
+                    ? filteredData.length
+                    : (count ?? filteredData.length)
+            );
 
         } catch (error: any) {
             toast.error(`Gagal memuat data booking: ${error.message}`);
         } finally {
             setLoading(false);
         }
-    }, [profile, statusFilter, dateFilter]);
+    }, [profile, statusFilter, dateFilter, currentPage, pageSize, debouncedSearchTerm]);
 
     // ===== FETCH ALL EQUIPMENT =====
     // Optimized: Select only needed columns to avoid timeout from large attachments data
@@ -1833,11 +1875,32 @@ const BookingManagement: React.FC = () => {
     };
 
 
+    const openDetailModal = async (booking: Booking) => {
+        setSelectedBooking(booking);
+        setShowDetailModal(true);
+        if (allEquipment.length === 0) {
+            fetchAllEquipment();
+        }
+        if (booking.attachments === undefined || booking.equipment_details === undefined) {
+            try {
+                const { data } = await supabase
+                    .from('bookings')
+                    .select('attachments, equipment_details')
+                    .eq('id', booking.id)
+                    .single();
+                if (data) {
+                    setSelectedBooking(prev => prev && prev.id === booking.id ? { ...prev, ...data } : prev);
+                }
+            } catch {
+                // Abaikan jika gagal memuat lampiran
+            }
+        }
+    };
+
     // ===== EFFECTS =====
     useEffect(() => {
         if (profile) {
             fetchBookings();
-            fetchAllEquipment();
         }
     }, [profile, fetchBookings]);
 
@@ -1933,10 +1996,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -1993,10 +2053,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2037,10 +2094,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2081,10 +2135,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2101,10 +2152,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2127,10 +2175,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2152,10 +2197,7 @@ const BookingManagement: React.FC = () => {
                 return (
                     <div className="flex items-center space-x-2">
                         <button
-                            onClick={() => {
-                                setSelectedBooking(booking);
-                                setShowDetailModal(true);
-                            }}
+                            onClick={() => openDetailModal(booking)}
                             className="p-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                             title="Lihat Detail"
                         >
@@ -2182,7 +2224,7 @@ const BookingManagement: React.FC = () => {
     return (
         <div className="space-y-6">
             {/* ===== HEADER ===== */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white">
+            <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold flex items-center space-x-3">
@@ -2194,7 +2236,7 @@ const BookingManagement: React.FC = () => {
                         </p>
                     </div>
                     <div className="hidden md:block text-right">
-                        <div className="text-2xl font-bold">{bookings.length}</div>
+                        <div className="text-2xl font-bold">{totalCount}</div>
                         <div className="text-sm opacity-80">Total Booking</div>
                     </div>
                 </div>
@@ -2356,6 +2398,20 @@ const BookingManagement: React.FC = () => {
                     ))
                 )}
             </div>
+
+            {!searchTerm.trim() && profile?.role !== 'laboratory' && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalItems={totalCount}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={(newSize) => {
+                        setPageSize(newSize);
+                        setCurrentPage(1);
+                    }}
+                    loading={loading}
+                />
+            )}
 
             {/* ===== DETAIL MODAL ===== */}
             {showDetailModal && selectedBooking && (

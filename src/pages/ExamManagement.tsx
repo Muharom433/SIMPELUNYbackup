@@ -1070,7 +1070,7 @@ const ExamManagement = () => {
     if (isSuperAdmin) {
         pageContent = (
             <div className="space-y-6">
-                <div className="bg-gradient-to-br from-indigo-600 via-purple-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
+                <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                     <div className="flex justify-between items-center">
                         <div>
                             <h1 className="text-3xl font-bold flex items-center space-x-3">
@@ -1109,7 +1109,7 @@ const ExamManagement = () => {
         } else {
             pageContent = (
                 <div className="space-y-6">
-                    <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-6 text-white">
+                    <div className="bg-gradient-to-r from-[#8C5830] via-[#A66D3F] to-[#C48A54] border border-[#DAA06D]/40 rounded-3xl p-6 text-white shadow-lg">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h1 className="text-3xl font-bold flex items-center space-x-3">

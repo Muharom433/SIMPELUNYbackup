@@ -15,6 +15,10 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { Form, FormField, FieldCondition } from '../types/form';
 import SignatureCanvas, { SignatureCanvasRef } from '../components/SignatureCanvas';
 import DynamicDropdown from '../components/DynamicDropdown';
+import VokasiBackground from '../components/Layout/VokasiBackground';
+import logoUny from '../assets/logouny.png';
+import logoFv from '../assets/logo-fv.png';
+import mascotFv from '../assets/people.svg';
 import toast from 'react-hot-toast';
 
 interface FormValues {
@@ -422,25 +426,77 @@ const FormView: React.FC = () => {
     };
 
     return (
-        <div
-            className="min-h-screen py-4 sm:py-8 px-2 sm:px-4"
-            style={{
-                background: `linear-gradient(135deg, ${hexToRgba(form.theme_color, 0.1)} 0%, ${hexToRgba(form.theme_color, 0.05)} 50%, #f3f4f6 100%)`
-            }}
-        >
-            <div className="max-w-2xl mx-auto w-full">
-                {/* Form Header */}
-                <div
-                    className="bg-white rounded-xl shadow-sm border-t-4 overflow-hidden mb-4"
-                    style={{ borderTopColor: form.theme_color }}
-                >
-                    {form.header_image && (
+        <VokasiBackground>
+            <div className="max-w-2xl mx-auto w-full py-2 sm:py-4">
+                {/* Default / Custom Google-Form-Style Header Banner */}
+                <div className="rounded-2xl overflow-hidden shadow-sm border border-[#DAA06D]/35 mb-4">
+                    {form.header_image ? (
                         <img
                             src={form.header_image}
                             alt="Form header"
-                            className="w-full h-32 sm:h-48 object-cover"
+                            className="w-full h-36 sm:h-48 object-cover"
                         />
+                    ) : (
+                        <div className="relative bg-gradient-to-r from-[#FFFDF9] via-[#FAF3EA] to-[#F2DFC8] px-6 py-5 sm:px-8 sm:py-6 flex items-center justify-between gap-4 overflow-hidden">
+                            {/* Top subtle Vokasi accent bar */}
+                            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#8C5830] via-[#DAA06D] to-[#8C5830]" />
+
+                            {/* Edge-only Kawung Pattern (subtle at edges, clean behind text) */}
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 opacity-25"
+                                style={{
+                                    backgroundImage: "url('/pattern_kawung.svg')",
+                                    backgroundSize: '96px 96px',
+                                    backgroundRepeat: 'repeat',
+                                    maskImage: 'linear-gradient(to right, black 0%, transparent 35%, transparent 70%, black 100%)',
+                                    WebkitMaskImage: 'linear-gradient(to right, black 0%, transparent 35%, transparent 70%, black 100%)',
+                                }}
+                            />
+
+                            {/* Left Column: Compact Logos + Dominant Title */}
+                            <div className="relative z-10 text-left space-y-2.5 min-w-0">
+                                <div className="inline-flex items-center gap-2.5">
+                                    <img
+                                        src={logoUny}
+                                        alt="Logo UNY"
+                                        className="h-6 w-6 sm:h-7 sm:w-7 object-contain flex-shrink-0"
+                                    />
+                                    <span className="h-5 w-[1px] bg-[#DAA06D]/80 flex-shrink-0" />
+                                    <img
+                                        src={logoFv}
+                                        alt="Logo Fakultas Vokasi UNY"
+                                        className="h-5 sm:h-6 w-auto object-contain flex-shrink-0"
+                                    />
+                                </div>
+
+                                <div>
+                                    <h2 className="text-2xl sm:text-[28px] font-extrabold text-[#2C2C2C] tracking-tight leading-tight">
+                                        Formulir Fakultas Vokasi
+                                    </h2>
+                                    <p className="text-xs sm:text-sm font-semibold text-[#8C5830] mt-0.5 tracking-wide">
+                                        Universitas Negeri Yogyakarta
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Right Column: Transparent Maskot FV UNY (people.svg) */}
+                            <div className="relative z-10 hidden sm:flex items-end justify-end flex-shrink-0 -mb-6">
+                                <img
+                                    src={mascotFv}
+                                    alt="Maskot Fakultas Vokasi UNY"
+                                    className="h-32 w-auto object-contain drop-shadow-md"
+                                />
+                            </div>
+                        </div>
                     )}
+                </div>
+
+                {/* Form Title Card */}
+                <div
+                    className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm border border-[#DAA06D]/30 border-t-4 overflow-hidden mb-4"
+                    style={{ borderTopColor: form.theme_color && form.theme_color !== '#3b82f6' ? form.theme_color : '#8C5830' }}
+                >
                     <div className="p-4 sm:p-6">
                         <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">{form.title}</h1>
                         {form.description && <p className="text-sm sm:text-base text-gray-600">{form.description}</p>}
@@ -623,8 +679,8 @@ const FormView: React.FC = () => {
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="flex items-center justify-center space-x-2 w-full sm:w-auto px-6 py-3 text-white rounded-lg font-medium transition-colors disabled:opacity-50"
-                            style={{ backgroundColor: form.theme_color }}
+                            className="flex items-center justify-center space-x-2 w-full sm:w-auto px-6 py-3 text-white rounded-xl font-medium transition-colors disabled:opacity-50 shadow-md"
+                            style={{ backgroundColor: form.theme_color && form.theme_color !== '#3b82f6' ? form.theme_color : '#8C5830' }}
                         >
                             {submitting ? (
                                 <RefreshCw className="h-5 w-5 animate-spin" />
@@ -639,8 +695,8 @@ const FormView: React.FC = () => {
                         </p>
                     </div>
                 </form>
-            </div >
-        </div >
+            </div>
+        </VokasiBackground>
     );
 };
 

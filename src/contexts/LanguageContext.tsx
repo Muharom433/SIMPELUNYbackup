@@ -21,7 +21,7 @@ interface LanguageProviderProps {
 }
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
-  const [currentLanguage, setCurrentLanguage] = useState<Language>('en');
+  const [currentLanguage, setCurrentLanguage] = useState<Language>('id');
 
   // Load saved language from localStorage on mount
   useEffect(() => {
@@ -30,7 +30,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       setCurrentLanguage(savedLanguage);
       updateAlertLanguage(savedLanguage); // Update SweetAlert messages
     } else {
-      updateAlertLanguage('en'); // Default to English
+      updateAlertLanguage('id'); // Default to Indonesian
     }
   }, []);
 
@@ -65,7 +65,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     switch (lang) {
       case 'en': return 'English';
       case 'id': return 'Bahasa Indonesia';
-      default: return 'English';
+      default: return 'Bahasa Indonesia';
     }
   };
 
@@ -73,7 +73,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     switch (lang) {
       case 'en': return '🇺🇸';
       case 'id': return '🇮🇩';
-      default: return '🇺🇸';
+      default: return '🇮🇩';
     }
   };
 
